@@ -85,7 +85,8 @@ export function computeWorkingNMEnvelope(B, H, barPositions, fcu, fy, windCase =
     Nuz_kN: +(P0_N / 1000).toFixed(1),
     Ncap_kN: +(P0_N / 1000).toFixed(1),
     Nbal_kN: Math.max(0, balPt.N),
-    Mbal_kNm: balPt.M
+    Mbal_kNm: balPt.M,
+    Mmax_kNm: balPt.M
   };
 }
 
@@ -183,6 +184,8 @@ export function checkColumnCoP1987(inputs) {
     ...rawActiveEnv,
     Nuz_kN: +(Cr * rawActiveEnv.Nuz_kN).toFixed(1),
     Ncap_kN: +(Cr * rawActiveEnv.Ncap_kN).toFixed(1),
+    Mbal_kNm: +(Cr * rawActiveEnv.Mbal_kNm).toFixed(1),
+    Mmax_kNm: +(Cr * rawActiveEnv.Mmax_kNm).toFixed(1),
     points: rawActiveEnv.points.map(pt => ({ ...pt, N: +(Cr * pt.N).toFixed(1), M: +(Cr * pt.M).toFixed(1) }))
   };
 
@@ -287,8 +290,11 @@ export function checkColumnCoP1987(inputs) {
     },
     biaxial: {
       N_kN,
-      biaxialAxis: isMajorX ? 'x-x (Major)' : 'y-y (Minor)',
-      Meq_kNm: +(isMajorX ? MdesX : MdesY).toFixed(1),
+      biaxialAxis: isMajorX ? 'x-x (Biaxial Eq.)' : 'y-y (Biaxial Eq.)',
+      Meq_kNm: +(isMajorX
+        ? (MdesX + (McapY_allow > 0.1 ? MdesY * (McapX_allow / McapY_allow) : MdesY))
+        : (MdesY + (McapX_allow > 0.1 ? MdesX * (McapY_allow / McapX_allow) : MdesX))
+      ).toFixed(1),
       Mcap_kNm: isMajorX ? McapX_allow : McapY_allow,
       McapX_allow,
       McapY_allow,

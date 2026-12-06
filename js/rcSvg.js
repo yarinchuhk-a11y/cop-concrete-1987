@@ -59,14 +59,15 @@ export function renderBeamSVG(inputs, res) {
     concShape = `<rect x="${wL}" y="${top}" width="${bwPx}" height="${hPx}" fill="${fill}" stroke="#0F172A" stroke-width="1.6"/>`;
   }
 
-  // Compression stress block shading
-  const sPx = Math.min(hPx * 0.55, Math.max(4, res.flexure.sDepth * scale));
+  // Compression stress block shading (Load-Factor depth dn)
+  const dnDepth = Number(res.flexure.x ?? res.flexure.sDepth) || 0;
+  const sPx = Math.min(hPx * 0.55, Math.max(4, dnDepth * scale));
   const stressBlock = g.beamType === 'flanged' && sPx <= hfPx
-    ? `<rect x="${fL + 1}" y="${top + 1}" width="${bfPx - 2}" height="${sPx}" fill="#3B82F6" opacity="0.18"/>`
-    : `<rect x="${wL + 1}" y="${top + 1}" width="${bwPx - 2}" height="${sPx}" fill="#3B82F6" opacity="0.18"/>`;
+    ? `<rect x="${fL + 1}" y="${top + 1}" width="${bfPx - 2}" height="${sPx.toFixed(1)}" fill="#3B82F6" opacity="0.18"/>`
+    : `<rect x="${wL + 1}" y="${top + 1}" width="${bwPx - 2}" height="${sPx.toFixed(1)}" fill="#3B82F6" opacity="0.18"/>`;
 
   // Closed shear link
-  const cPx = Math.max(5, g.cover * scale);
+  const cPx = Math.max(5, (Number(g.cover ?? inputs.cover) || 35) * scale);
   const lkL = wL + cPx, lkT = top + cPx;
   const lkW = Math.max(10, bwPx - 2 * cPx);
   const lkH = Math.max(12, hPx - 2 * cPx);
@@ -91,14 +92,16 @@ export function renderBeamSVG(inputs, res) {
 
   const barsSvg = drawRow(inputs.nBot, yBot, rBot, '#DC2626') + drawRow(inputs.nTop, yTop, rTop, '#059669');
 
+  const pre = Number(inputs.fy) <= 300 ? 'R' : 'T';
+  const preL = Number(inputs.fyv) <= 300 ? 'R' : 'T';
   const dims = `
     ${dimArrow(wL - 22, top, wL - 22, bot, `h=${g.h}`, wL - 26, cy + 3, 'end')}
     ${dimArrow(wL, bot + 20, wR, bot + 20, `bw=${g.bw}`, cx, bot + 34, 'middle')}
     ${g.beamType === 'flanged' ? dimArrow(fL, top - 16, fR, top - 16, `bf=${g.bf}`, cx, top - 22, 'middle') : ''}
-    <text x="${wR + 10}" y="${yTop + 3}" font-size="9.5" font-family="ui-monospace, monospace" font-weight="700" fill="#047857">${inputs.nTop}T${inputs.diaTop}</text>
-    <text x="${wR + 10}" y="${yBot + 3}" font-size="9.5" font-family="ui-monospace, monospace" font-weight="700" fill="#B91C1C">${inputs.nBot}T${inputs.diaBot}</text>
-    <text x="${wR + 10}" y="${cy + 3}" font-size="9" font-family="ui-monospace, monospace" fill="#1D4ED8">${inputs.linkLegs}L-T${inputs.linkDia}@${inputs.linkSpacing}</text>
-    <text x="${wR + 10}" y="${top + sPx / 2 + 12}" font-size="8.5" font-family="ui-monospace, monospace" fill="#2563EB">s=${res.flexure.sDepth}</text>
+    <text x="${wR + 10}" y="${yTop + 3}" font-size="9.5" font-family="ui-monospace, monospace" font-weight="700" fill="#047857">${inputs.nTop}${pre}${inputs.diaTop}</text>
+    <text x="${wR + 10}" y="${yBot + 3}" font-size="9.5" font-family="ui-monospace, monospace" font-weight="700" fill="#B91C1C">${inputs.nBot}${pre}${inputs.diaBot}</text>
+    <text x="${wR + 10}" y="${cy + 3}" font-size="9" font-family="ui-monospace, monospace" fill="#1D4ED8">${inputs.linkLegs}L-${preL}${inputs.linkDia}@${inputs.linkSpacing}</text>
+    <text x="${wR + 10}" y="${(top + sPx / 2 + 12).toFixed(1)}" font-size="8.5" font-family="ui-monospace, monospace" fill="#2563EB">dn=${Math.round(dnDepth)}</text>
   `;
 
   return `<svg viewBox="0 0 ${W} ${H}" class="cad-svg">${DIM_DEFS}<rect width="${W}" height="${H}" fill="url(#draftGrid)" rx="6"/>${concShape}${stressBlock}${linkSvg}${barsSvg}${dims}</svg>`;
@@ -254,9 +257,11 @@ export function renderNMChartSVG(envelope, designN, designM, axisLabel, pass) {
   const plotW = W - padL - padR;
   const plotH = H - padT - padB;
 
-  const maxM = Math.max(envelope.Mmax_kNm, designM, 10) * 1.18;
-  const minN = Math.min(0, envelope.points[0].N * 0.3);
-  const maxN = Math.max(envelope.Nuz_kN, designN, 100) * 1.08;
+  const ptMaxM = Math.max(0, ...envelope.points.map(p => Number(p.M) || 0));
+  const ptMaxN = Math.max(0, ...envelope.points.map(p => Number(p.N) || 0));
+  const maxM = Math.max(Number(envelope.Mmax_kNm) || 0, ptMaxM, Number(designM) || 0, 10) * 1.18;
+  const minN = Math.min(0, (Number(envelope.points[0]?.N) || 0) * 0.3);
+  const maxN = Math.max(Number(envelope.Nuz_kN) || 0, ptMaxN, Number(designN) || 0, 100) * 1.08;
 
   const sx = m => padL + (Math.max(0, m) / maxM) * plotW;
   const sy = n => padT + plotH - ((n - minN) / (maxN - minN)) * plotH;
@@ -285,11 +290,11 @@ export function renderNMChartSVG(envelope, designN, designM, axisLabel, pass) {
   const polyCoords = envPts.map(p => `${sx(p.M).toFixed(1)},${sy(p.N).toFixed(1)}`).join(' ');
   const fillCoords = `${sx(0).toFixed(1)},${sy(envPts[0].N).toFixed(1)} ${polyCoords} ${sx(0).toFixed(1)},${sy(envPts[envPts.length - 1].N).toFixed(1)}`;
 
-  // Short column axial cap horizontal dashed line
+  // Allowable axial load cap horizontal dashed line
   const yCap = sy(envelope.Ncap_kN);
   const capLine = `
     <line x1="${padL}" y1="${yCap}" x2="${padL + plotW * 0.55}" y2="${yCap}" stroke="#D97706" stroke-dasharray="4,3" stroke-width="1.2"/>
-    <text x="${padL + 6}" y="${yCap - 4}" font-size="9" font-weight="600" fill="#B45309" font-family="ui-monospace, monospace">Ncap=${Math.round(envelope.Ncap_kN)} kN</text>
+    <text x="${padL + 6}" y="${yCap - 4}" font-size="9" font-weight="600" fill="#B45309" font-family="ui-monospace, monospace">P_allow=${Math.round(envelope.Ncap_kN)} kN</text>
   `;
 
   // Design load operating point
@@ -323,13 +328,13 @@ export function renderPunchingSVG(inputs, res) {
   const W = 340, H = 265;
   const g = res.geometry;
   const cxSvg = W / 2, cySvg = H / 2 - 4;
-  const d15 = 1.5 * g.d;
-  const maxSpan = Math.max(g.cx, g.cy) + 2 * d15 + (res.perimeter1.needsLinks ? 2.5 * g.d : 0.8 * g.d);
+  const halfH = 0.5 * g.h; // HK CoP 1987 Cl. 3.7.6 critical perimeter at h/2
+  const maxSpan = Math.max(g.cx, g.cy) + 2 * halfH + (res.perimeter1.needsLinks ? 1.5 * g.h : 0.6 * g.h);
   const scale = Math.min(220 / Math.max(200, maxSpan), 190 / Math.max(200, maxSpan));
 
   const cw = g.cx * scale;
   const ch = g.cy * scale;
-  const off15 = d15 * scale;
+  const off15 = halfH * scale;
   const pW = cw + 2 * off15;
   const pH = ch + 2 * off15;
 
@@ -356,8 +361,8 @@ export function renderPunchingSVG(inputs, res) {
     const r1 = r0 + off15;
     perim1Svg = `<circle cx="${colCx}" cy="${colCy}" r="${r1.toFixed(1)}" fill="#2563EB" fill-opacity="0.08" stroke="#1D4ED8" stroke-width="1.8" stroke-dasharray="6,3"/>`;
     if (res.perimeter1.needsLinks) {
-      const rRing1 = r0 + 0.5 * g.d * scale;
-      const rRing2 = r0 + 1.25 * g.d * scale;
+      const rRing1 = r0 + 0.25 * g.h * scale;
+      const rRing2 = r0 + 0.75 * g.h * scale;
       linkRingsSvg = `
         <circle cx="${colCx}" cy="${colCy}" r="${rRing1.toFixed(1)}" fill="none" stroke="#D97706" stroke-width="1.3" stroke-dasharray="2,3"/>
         <circle cx="${colCx}" cy="${colCy}" r="${rRing2.toFixed(1)}" fill="none" stroke="#D97706" stroke-width="1.3" stroke-dasharray="2,3"/>
@@ -370,8 +375,8 @@ export function renderPunchingSVG(inputs, res) {
     const u1H = (g.colLocation === 'edge' || g.colLocation === 'corner') ? ch + off15 : pH;
     perim1Svg = `<rect x="${u1L.toFixed(1)}" y="${u1T.toFixed(1)}" width="${u1W.toFixed(1)}" height="${u1H.toFixed(1)}" fill="#2563EB" fill-opacity="0.08" stroke="#1D4ED8" stroke-width="1.8" stroke-dasharray="6,3"/>`;
     if (res.perimeter1.needsLinks) {
-      const r1 = 0.5 * g.d * scale;
-      const r2 = 1.25 * g.d * scale;
+      const r1 = 0.25 * g.h * scale;
+      const r2 = 0.75 * g.h * scale;
       [r1, r2].forEach(rad => {
         const rxL = g.colLocation === 'corner' ? colX : colX - rad;
         const rxT = (g.colLocation === 'edge' || g.colLocation === 'corner') ? colY : colY - rad;

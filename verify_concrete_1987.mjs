@@ -276,6 +276,24 @@ near(stairRes.loading.wWaist_kPa, expWaist, 0.05, 'Stair waist load uses gamma_c
 near(stairRes.loading.nFlight_kPa, stairRes.loading.gkFlight_kPa + 4.0, 0.05, 'Stair flight working load = 1.0*Gk + 1.0*Qk (UNFACTORED!)');
 assert(renderStairSVG(stairIn, stairRes).includes('<svg'), 'Stair SVG renders');
 
+function assertCleanSVG(svg, label) {
+  assert(typeof svg === 'string' && svg.includes('<svg'), `${label} renders`);
+  assert(!svg.includes('NaN'), `${label} contains no NaN`);
+  assert(!svg.includes('undefined'), `${label} contains no undefined`);
+  assert(!svg.includes('Infinity'), `${label} contains no Infinity`);
+}
+assertCleanSVG(renderBeamSVG(beamIn, beamRes), 'Beam SVG');
+assertCleanSVG(renderSlabSVG(slabIn, slabRes), 'Slab SVG');
+assertCleanSVG(renderColumnSVG(colIn, colRes), 'Column SVG');
+assertCleanSVG(renderNMChartSVG(colRes.biaxial.activeEnv, colRes.biaxial.N_kN, colRes.biaxial.Meq_kNm, 'x-x', colRes.biaxial.pass), 'Column N-M Chart SVG');
+assertCleanSVG(renderNMChartSVG(colLongRes.biaxial.activeEnv, colLongRes.biaxial.N_kN, colLongRes.biaxial.Meq_kNm, 'x-x', colLongRes.biaxial.pass), 'Long Column N-M Chart SVG');
+assertCleanSVG(renderWallSVG(wallIn, wallRes), 'Wall SVG');
+assertCleanSVG(renderNMChartSVG(wallRes.inPlane.envIn, wallRes.inPlane.N_kN, wallRes.inPlane.Min_kNm, 'In-Plane', wallRes.inPlane.pass), 'Wall N-M Chart SVG');
+assertCleanSVG(renderPunchingSVG(punchIn, punchRes), 'Punching SVG');
+assertCleanSVG(renderFootingSVG(ftgIn, ftgRes), 'Footing SVG');
+assertCleanSVG(renderFootingSVG(ftgEccIn, ftgEcc), 'Eccentric Footing SVG');
+assertCleanSVG(renderStairSVG(stairIn, stairRes), 'Stair SVG');
+
 // ==================== 9. FORMULA SHEETS & i18n PARITY ====================
 const enKeys = Object.keys(I18N.en).sort();
 const zhKeys = Object.keys(I18N.zh).sort();

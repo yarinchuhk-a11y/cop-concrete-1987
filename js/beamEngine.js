@@ -323,7 +323,7 @@ export function checkBeamCoP1987(inputs) {
   return {
     element: 'beam',
     material: { fcu, fy, fyv, windCase, ...conc, pst, psc, psv, m: MODULAR_RATIO, Q_elas: +Q_elas.toFixed(3) },
-    geometry: { bw, bf: bEff, hf, h, d: +d.toFixed(1), dPrime: +dPrime.toFixed(1), beamType, span_m },
+    geometry: { bw, bf: bEff, hf, h, cover, d: +d.toFixed(1), dPrime: +dPrime.toFixed(1), beamType, span_m },
     flexure: {
       mode,
       flangeGovernsWeb,
