@@ -388,7 +388,7 @@ export function renderPunchingSVG(inputs, res) {
     : `<rect x="${colX.toFixed(1)}" y="${colY.toFixed(1)}" width="${cw.toFixed(1)}" height="${ch.toFixed(1)}" fill="#CBD5E1" stroke="#DC2626" stroke-width="2"/>`;
 
   const labels = `
-    <text x="${W / 2}" y="${H - 18}" text-anchor="middle" font-size="10" font-weight="700" font-family="ui-monospace, monospace" fill="#1E3A8A">u1 (1.5d) = ${g.u1} mm · v1 = ${res.perimeter1.v1} MPa</text>
+    <text x="${W / 2}" y="${H - 18}" text-anchor="middle" font-size="10" font-weight="700" font-family="ui-monospace, monospace" fill="#1E3A8A">u_crit (h/2) = ${g.u1} mm · v1 = ${res.perimeter1.v1} MPa</text>
     <text x="${W / 2}" y="${H - 4}" text-anchor="middle" font-size="9.5" font-family="ui-monospace, monospace" fill="#B91C1C">Column Face u0 = ${g.u0} mm · v0 = ${res.face.v0} MPa</text>
   `;
 
@@ -440,7 +440,7 @@ export function renderFootingSVG(inputs, res) {
     ${eccMarkerE}
     ${pressurePoly}
     ${dimArrow(fL - 15, fTop, fL - 15, fBot, `h=${g.h}`, fL - 19, (fTop + fBot) / 2 + 3, 'end')}
-    <text x="${cx}" y="14" text-anchor="middle" font-size="9.5" font-weight="700" font-family="ui-monospace, monospace" fill="#0F172A">N_ULS=${inputs.Nuls_kN}kN · Col ${g.cx}×${g.cy}${g.eccentric ? ` (ex=${g.ex_mm}, ey=${g.ey_mm})` : ' (Centered)'}</text>
+    <text x="${cx}" y="14" text-anchor="middle" font-size="9.5" font-weight="700" font-family="ui-monospace, monospace" fill="#0F172A">N_SLS=${inputs.Nsls_kN}kN · Col ${g.cx}×${g.cy}${g.eccentric ? ` (ex=${g.ex_mm}, ey=${g.ey_mm})` : ' (Centered)'}</text>
   `;
 
   // Bottom half: Plan with exact eccentric column, clipped 1.5d punching perimeter, & governing 1.0d shear line
@@ -484,7 +484,7 @@ export function renderFootingSVG(inputs, res) {
     ${show1d ? `<line x1="${x1dPos.toFixed(1)}" y1="${pT.toFixed(1)}" x2="${x1dPos.toFixed(1)}" y2="${(pT + pH).toFixed(1)}" stroke="#059669" stroke-width="1.6" stroke-dasharray="3,2"/>` : ''}
     <rect x="${(colCxP - colPW / 2).toFixed(1)}" y="${(colCyP - colPH / 2).toFixed(1)}" width="${colPW.toFixed(1)}" height="${colPH.toFixed(1)}" fill="#CBD5E1" stroke="#DC2626" stroke-width="1.6"/>
     ${dimArrow(pL, pT + pH + 14, pL + pW, pT + pH + 14, `Lx=${g.Lx_m}m × Ly=${g.Ly_m}m`, cx, pT + pH + 27, 'middle')}
-    <text x="${pL + pW + 6}" y="${pCy - 6}" font-size="8.5" font-family="ui-monospace, monospace" fill="#1D4ED8">1.5d</text>
+    <text x="${pL + pW + 6}" y="${pCy - 6}" font-size="8.5" font-family="ui-monospace, monospace" fill="#1D4ED8">h/2</text>
     <text x="${pL + pW + 6}" y="${pCy + 8}" font-size="8.5" font-family="ui-monospace, monospace" fill="#059669">1.0d</text>
   `;
 

@@ -1,6 +1,6 @@
 // Zero-Dependency Native Excel (.xlsx / OOXML) Full-Formula Step-by-Step Calc Sheet Exporter
-// HKBD Code of Practice for the Structural Use of Concrete 1987 (BS 8110:1985) — ALL 7 RC Modules
-// Design Principle: ONLY Blue-Shaded Input cells hold constants; EVERY calculated cell uses a live Excel formula.
+// HKBD Code of Practice for the Structural Use of Concrete 1987 — SLS Working Stress / Load-Factor Design
+// ALL 7 RC Modules — ONLY Blue-Shaded Input cells hold constants; EVERY calculated cell uses a live Excel formula.
 
 import { TABLE_3_15_CASES } from './slabEngine.js';
 
@@ -189,7 +189,6 @@ function buildStylesRegistry() {
     TOTAL_PCT_FAIL: addXf('<xf numFmtId="165" fontId="7" fillId="8" borderId="3" xfId="0" applyNumberFormat="1" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment horizontal="right" vertical="center"/></xf>')
   };
 
-  // Warm Heritage Amber-Bronze CoP 1987 theme (#92400E section headers, #1C1917 title, #FFFBEB soft accent)
   const stylesXml = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
 <styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">
   <numFmts count="6">
@@ -348,7 +347,7 @@ function createSheetContext(lang, S, moduleTitleEn, moduleTitleZh, refText) {
   const overallFailText = L('INADEQUATE — FAIL', '驗算不通過 — 配筋/截面不足');
   const today = getLocalDateStr();
 
-  const sb = new SheetBuilder([31, 11, 35, 14, 10, 14, 18]);
+  const sb = new SheetBuilder([31, 11, 36, 14, 10, 14, 18]);
 
   const addStep = (param, sym, desc, valCell, unit, limCell, statusCell, height = 20) =>
     sb.addRow([
@@ -361,10 +360,9 @@ function createSheetContext(lang, S, moduleTitleEn, moduleTitleZh, refText) {
       statusCell ?? { v: '', s: S.TEXT_C }
     ], height);
 
-  // Banner
-  sb.addMergedBanner(L(`REINFORCED CONCRETE DESIGN CALCULATION SHEET — ${moduleTitleEn}`, `香港鋼筋混凝土結構設計計算書 — ${moduleTitleZh}`), S.TITLE, 7, 28);
-  sb.addMergedBanner(L('Design Code: Hong Kong Buildings Department — Code of Practice for the Structural Use of Concrete 1987 (HKBD CoP 1987 / BS 8110:1985)', '設計規範：香港屋宇署《混凝土結構作業守則 1987》(HKBD CoP Concrete 1987 / BS 8110:1985)'), S.SUBTITLE, 7, 19);
-  sb.addMergedBanner(L('Legend: Blue shaded cells = Editable Inputs; All other numeric & status cells = Live Excel Formulas (auto-recalculates).', '圖例說明：藍色底格 = 可編輯輸入參數 (Input)；其餘所有數值與結論格均為 Excel 實時公式，修改輸入即可自動重算。'), S.NOTE, 7, 19);
+  sb.addMergedBanner(L(`REINFORCED CONCRETE DESIGN CALCULATION SHEET (SLS) — ${moduleTitleEn}`, `香港鋼筋混凝土結構設計計算書 (SLS) — ${moduleTitleZh}`), S.TITLE, 7, 28);
+  sb.addMergedBanner(L('Design Code: Hong Kong Buildings Department — Code of Practice for the Structural Use of Concrete 1987 (Working Stress / Load-Factor SLS)', '設計規範：香港屋宇署《混凝土結構作業守則 1987》(容許應力法 / 荷載係數法 — SLS 正常使用荷載)'), S.SUBTITLE, 7, 19);
+  sb.addMergedBanner(L('Legend: Blue shaded cells = Editable Inputs (Unfactored Working Loads); All other cells = 100% Live Excel Formulas.', '圖例說明：藍色底格 = 可編輯輸入參數 (SLS 未乘係數工作荷載)；其餘所有數值與結論格均為 Excel 實時公式。'), S.NOTE, 7, 19);
   sb.addBlankRow(6);
 
   sb.addMergedBanner(L('PROJECT & DESIGN VERDICT SUMMARY', '項目資料與設計結論總覽'), S.SEC_HDR, 7, 22);
@@ -374,8 +372,8 @@ function createSheetContext(lang, S, moduleTitleEn, moduleTitleZh, refText) {
     { v: '', s: S.INP_TXT_L },
     { v: L('Date', '計算日期'), s: S.LABEL },
     { v: today, s: S.TEXT_C },
-    { v: L('Module', '設計模組'), s: S.LABEL },
-    { v: L(moduleTitleEn, moduleTitleZh), s: S.TEXT_C }
+    { v: L('Method', '設計方法'), s: S.LABEL },
+    { v: L('SLS Working Stress', 'SLS 容許應力法'), s: S.TEXT_C }
   ], 21);
   sb.merge(2, rRef, 3, rRef);
 
@@ -404,31 +402,22 @@ function createSheetContext(lang, S, moduleTitleEn, moduleTitleZh, refText) {
     ], 22);
   };
 
-  // Shared HK CoP 1987 Uniform Stress Block steps (Cl. 3.4.4.4, Fig. 3.3 — ALL grades C20–C60)
-  const addStressBlockSteps = (rFcu, fcuVal) => {
-    const fcdVal = (0.67 * fcuVal) / 1.5;
-    const rFcd = addStep(L('Design Concrete Flexural Stress', '混凝土抗彎設計強度'), 'f_cd', '= 0.67 × fcu / 1.5 (γ_m = 1.5)', { f: `0.67*D${rFcu}/1.5`, v: +fcdVal.toFixed(3), s: S.NUM2 }, 'N/mm²', { v: '—', s: S.TEXT_C }, { v: 'Cl. 3.4.4.4', s: S.TEXT_C });
-    const rLam = addStep(L('Uniform Stress Block Depth Factor', '等效受壓區係數 (1987 統一值)'), 'λ_s', '= 0.90 ; (x/d)_max = 0.50 (All grades)', { f: `IF(D${rFcu}>0,0.9,0.9)`, v: 0.90, s: S.NUM2 }, '—', { f: `IF(D${rFcu}>0,0.5,0.5)`, v: 0.50, s: S.NUM2 }, { v: '(x/d)_max', s: S.TEXT_C });
-    const rKp = addStep(L('Balanced Moment Limit Factor', '界限抗彎係數 K\' (1987)'), 'K\'', '= 0.156 ; ε_cu = 0.0035 (Fig. 3.3)', { f: `IF(D${rFcu}>0,0.156,0.156)`, v: 0.156, s: S.NUM3_BOLD }, '—', { f: `IF(D${rFcu}>0,0.0035,0.0035)`, v: 0.0035, s: S.NUM4 }, { v: 'ε_cu', s: S.TEXT_C });
-    return { rFcd, rLam, rKp };
+  // Shared Table 3.1 Concrete Permissible Stresses (100% live Excel formulas from fcu & windMult!)
+  const addTable31Steps = (rFcu, rWind, mat) => {
+    const w = `D${rWind}`;
+    const f = `D${rFcu}`;
+    const rPcb = addStep(L('Permissible Bending & Direct Stress (Tbl 3.1)', '混凝土抗彎與軸壓容許應力 (表 3.1)'), 'p_cb', 'Table 3.1 (C20–C45) × Wind Factor (Cl. 3.1.6)', { f: `${w}*IF(${f}<=20,6.7,IF(${f}<=25,8.3,IF(${f}<=30,10,IF(${f}<=35,11.7,IF(${f}<=40,13.3,IF(${f}<=45,15,${f}/3))))))`, v: mat.pcb, s: S.NUM2_BOLD }, 'N/mm²', { f: `${w}*IF(${f}<=20,5,IF(${f}<=25,6.3,IF(${f}<=30,7.5,IF(${f}<=35,8.8,IF(${f}<=40,10,IF(${f}<=45,11.3,0.25*${f}))))))`, v: mat.pcc, s: S.NUM2_BOLD }, { v: 'p_cc (MPa)', s: S.TEXT_C });
+    const rPv = addStep(L('Permissible Shear pv & Torsional pt (Tbl 3.1)', '混凝土抗剪 pv 與抗扭 pt (表 3.1)'), 'p_v', 'pv capped 0.90 MPa (C35+) ; 4·pv pure shear ceiling', { f: `${w}*IF(${f}<=20,0.67,IF(${f}<=25,0.77,IF(${f}<=30,0.87,0.9)))`, v: mat.pv, s: S.NUM3_BOLD }, 'N/mm²', { f: `${w}*IF(${f}<=20,0.16,IF(${f}<=25,0.17,IF(${f}<=30,0.18,IF(${f}<=35,0.19,IF(${f}<=40,0.2,0.21)))))`, v: mat.pt, s: S.NUM3 }, { v: 'p_t (MPa)', s: S.TEXT_C });
+    const rPba = addStep(L('Permissible Average Bond Stress pba (Tbl 3.1)', '平均黏結容許應力 pba (表 3.1)'), 'p_ba', 'Plain bar pba (+40% for deformed T-bars, Cl. 3.1.4)', { f: `${w}*IF(${f}<=20,0.8,IF(${f}<=25,0.9,1))`, v: mat.pba, s: S.NUM2 }, 'N/mm²', { f: `4*D${rPv}`, v: mat.pvMax, s: S.NUM2 }, { v: '4·p_v (MPa)', s: S.TEXT_C });
+    return { rPcb, rPv, rPba };
   };
 
-  // Shared Table 3.9 Concrete Shear Stress vc step block (100% live formulas!)
-  // hasMinLinks = true -> depth factor >= 1.0 (beams, columns, walls)
-  // hasMinLinks = false -> depth factor >= 0.67 (slabs, punching, footings, stairs)
-  const addVcSteps = (labelPrefix, asCellRef, bvExpr, dCellRef, rFcu, expectedVcObj, hasMinLinks = true) => {
-    const minDf = hasMinLinks ? 1.0 : 0.67;
-    const minDfStr = hasMinLinks ? '1.00 (min links)' : '0.67 (no links)';
-    const rRho = addStep(`${labelPrefix} — ${L('Effective Tension Steel Ratio', '有效受拉鋼筋配筋率')}`, '100As/bd', '= MAX(0.15, MIN(3.0, 100·As / (b·d)))', { f: `MAX(0.15,MIN(3,(100*${asCellRef})/MAX(1,(${bvExpr})*${dCellRef})))`, v: expectedVcObj.rhoPct, s: S.NUM3 }, '%', { v: '[0.15, 3.0]', s: S.TEXT_C }, { v: 'Table 3.9', s: S.TEXT_C });
-    const rDf = addStep(`${labelPrefix} — ${L('Depth Factor (400/d)^0.25', '截面高度係數')}`, 'k_d', `= MAX(${minDfStr}, (400 / MAX(50, d))^0.25)`, { f: `MAX(${minDf},(400/MAX(50,${dCellRef}))^0.25)`, v: expectedVcObj.depthFactor, s: S.NUM3 }, '—', { f: `(MIN(40,MAX(20,D${rFcu}))/25)^(1/3)`, v: expectedVcObj.fcuFactor, s: S.NUM3 }, { v: '(fcu/25)^(1/3)', s: S.TEXT_C });
-    const rVc = addStep(`${labelPrefix} — ${L('Design Concrete Shear Stress', '混凝土抗剪強度')}`, 'v_c', '= (0.79/1.25)·(100As/bd)^(1/3)·k_d·(min(fcu,40)/25)^(1/3)', { f: `(0.79/1.25)*(D${rRho}^(1/3))*D${rDf}*F${rDf}`, v: expectedVcObj.vc, s: S.NUM3_BOLD }, 'N/mm²', { v: 'fcu ≤ 40 cap', s: S.TEXT_C }, { v: 'Table 3.9', s: S.TEXT_C });
-    return { rRho, rDf, rVc };
-  };
+  // Shared Table 3.9 Long Column / Wall Reduction Coefficient Cr (exact 2-segment piecewise formula!)
+  const crFormula = (slendExpr) => `IF(${slendExpr}<=15,1,IF(${slendExpr}<=33,1-(${slendExpr}-15)/30,IF(${slendExpr}<57,0.4-(${slendExpr}-33)/60,0)))`;
 
-  // Shared Section D Summary Table + Verdict Patcher + Sign-off
   const finalizeSummary = (summaryItems, overallPass, overallMaxUR, governingCheck) => {
     sb.addBlankRow(8);
-    sb.addMergedBanner(L('UTILIZATION SUMMARY & OVERALL DESIGN VERDICT', '各項驗算應力比匯總與總結'), S.SEC_HDR, 7, 22);
+    sb.addMergedBanner(L('UTILIZATION SUMMARY & OVERALL DESIGN VERDICT (SLS)', '各項驗算應力比匯總與總結 (SLS)'), S.SEC_HDR, 7, 22);
     sb.addRow([
       { v: L('Design Check', '驗算項目'), s: S.TBL_HDR },
       { v: L('Symbol', '符號'), s: S.TBL_HDR_C },
@@ -469,7 +458,6 @@ function createSheetContext(lang, S, moduleTitleEn, moduleTitleZh, refText) {
       { f: `IF(D${rTotal}<=1,"${overallPassText}","${overallFailText}")`, t: 'str', v: overallPass ? overallPassText : overallFailText, s: overallPass ? S.BANNER_PASS : S.BANNER_FAIL }
     ], 25);
 
-    // Patch top verdict banner
     sb.rows[rVerdict - 1].cells[1] = { f: `IF(D${rTotal}<=1,"${overallPassText}","${overallFailText}")`, t: 'str', v: overallPass ? overallPassText : overallFailText, s: overallPass ? S.BANNER_PASS : S.BANNER_FAIL };
     sb.rows[rVerdict - 1].cells[4] = { f: `D${rTotal}`, v: overallMaxUR, s: urStyle(S, overallMaxUR) };
     sb.rows[rVerdict - 1].cells[6] = { f: `C${rTotal}`, t: 'str', v: governingCheck, s: S.TEXT_C };
@@ -485,7 +473,7 @@ function createSheetContext(lang, S, moduleTitleEn, moduleTitleZh, refText) {
     return { rRef, rTotal };
   };
 
-  return { sb, L, passWord, failWord, naWord, addStep, addSectionHeader, addStressBlockSteps, addVcSteps, finalizeSummary };
+  return { sb, L, passWord, failWord, naWord, addStep, addSectionHeader, addTable31Steps, crFormula, finalizeSummary };
 }
 
 function buildScheduleSheet(sheet1Name, headers, rowSpecs, lang, S) {
@@ -494,14 +482,14 @@ function buildScheduleSheet(sheet1Name, headers, rowSpecs, lang, S) {
   const sh1 = `'${sheet1Name.replace(/'/g, "''")}'`;
   const widths = headers.map((_, i) => i === 0 ? 26 : i === 1 ? 18 : 13);
   const sb = new SheetBuilder(widths);
-  sb.addMergedBanner(L('MEMBER SCHEDULE RECORD (LIVE-LINKED TO CALC SHEET)', '構件設計匯總記錄（實時聯動計算書公式）'), S.TITLE, headers.length, 24);
+  sb.addMergedBanner(L('MEMBER SCHEDULE RECORD (LIVE-LINKED TO SLS CALC SHEET)', '構件設計匯總記錄（實時聯動 SLS 計算書公式）'), S.TITLE, headers.length, 24);
   sb.addRow(headers.map(h => ({ v: h, s: S.TBL_HDR_C })), 22);
   sb.addRow(rowSpecs(sh1), 22);
   return sb.toXml('landscape', false);
 }
 
-// ==================== LIVE STRAIN-COMPATIBILITY N-M ENVELOPE SHEET (COLUMN & WALL) ====================
-function buildNMEnvelopeSheet(sheet1Name, config, lang, S) {
+// ==================== LIVE WORKING-LOAD N-M ENVELOPE SHEET (COLUMN & WALL) ====================
+function buildWorkingNMEnvelopeSheet(sheet1Name, config, lang, S) {
   const isZh = lang === 'zh';
   const L = (en, zh) => (isZh ? zh : en);
   const sh1 = `'${sheet1Name.replace(/'/g, "''")}'`;
@@ -513,7 +501,7 @@ function buildNMEnvelopeSheet(sheet1Name, config, lang, S) {
   while (widths.length < maxCols) widths.push(11);
 
   const sb = new SheetBuilder(widths);
-  sb.addMergedBanner(L('LIVE STRAIN-COMPATIBILITY N–M INTERACTION ENVELOPE — CoP 1987 (100% EXCEL FORMULAS)', '精確應變協調 N–M 相關曲線計算表 — CoP 1987 (100% Excel 實時公式)'), S.TITLE, maxCols, 24);
+  sb.addMergedBanner(L('LIVE WORKING-LOAD (SLS) N–M INTERACTION ENVELOPE — CoP 1987 (100% EXCEL FORMULAS)', '工作荷載 (SLS) N–M 相關曲線計算表 — CoP 1987 (100% Excel 實時公式)'), S.TITLE, maxCols, 24);
 
   const ranges = [];
   for (const cfg of config) {
@@ -541,7 +529,7 @@ function buildNMEnvelopeSheet(sheet1Name, config, lang, S) {
 
     const hdrs = [
       { v: 'x / H', s: S.TBL_HDR_C },
-      { v: 'N (kN)', s: S.TBL_HDR_R },
+      { v: 'P (kN)', s: S.TBL_HDR_R },
       { v: 'M (kNm)', s: S.TBL_HDR_R },
       { v: 'x (mm)', s: S.TBL_HDR_R },
       { v: 's (mm)', s: S.TBL_HDR_R },
@@ -553,10 +541,9 @@ function buildNMEnvelopeSheet(sheet1Name, config, lang, S) {
     sb.addRow(hdrs, 21);
 
     const firstDataRow = sb.nextRowNum();
-    const fcdR = `${sh1}!${cfg.fcdRef}`;
-    const lamR = `${sh1}!${cfg.lamRef}`;
-    const ecuR = `${sh1}!${cfg.ecuRef}`;
-    const fydR = `${sh1}!${cfg.fydRef}`;
+    const pccR = `${sh1}!${cfg.pccRef}`;
+    const pstR = `${sh1}!${cfg.pstRef}`;
+    const pscR = `${sh1}!${cfg.pscRef}`;
     const fStartCol = colLetter(8);
     const fEndCol = colLetter(7 + nL);
     const mStartCol = colLetter(8 + nL);
@@ -564,7 +551,7 @@ function buildNMEnvelopeSheet(sheet1Name, config, lang, S) {
 
     sb.addRow([
       { v: 'Tension', s: S.TEXT_C },
-      { f: `-(${fydR}*E${rArea})/1000`, v: cfg.env.points[0].N, s: S.NUM1 },
+      { f: `-(${pstR}*E${rArea})/1000`, v: cfg.env.points[0].N, s: S.NUM1 },
       { f: `0*E${rArea}`, v: 0, s: S.NUM1 },
       { f: `0*G${rDist}`, v: 0, s: S.NUM1 },
       { f: `0*G${rDist}`, v: 0, s: S.NUM1 },
@@ -580,15 +567,15 @@ function buildNMEnvelopeSheet(sheet1Name, config, lang, S) {
         { f: `F${r}+SUM(${fStartCol}${r}:${fEndCol}${r})/1000`, v: 0, s: S.NUM1_BOLD },
         { f: `MAX(0,G${r}+SUM(${mStartCol}${r}:${mEndCol}${r})/1000000)`, v: 0, s: S.NUM1_BOLD },
         { f: `A${r}*G${rDist}`, v: ratio * cfg.hVal, s: S.NUM1 },
-        { f: `MIN(G${rDist},${lamR}*D${r})`, v: 0, s: S.NUM1 },
-        { f: `(${fcdR}*E${rDist}*E${r})/1000`, v: 0, s: S.NUM1 },
+        { f: `MIN(G${rDist},0.85*D${r})`, v: 0, s: S.NUM1 },
+        { f: `(${pccR}*E${rDist}*E${r})/1000`, v: 0, s: S.NUM1 },
         { f: `(F${r}*1000*(G${rDist}/2-E${r}/2))/1000000`, v: 0, s: S.NUM1 }
       ];
       for (let i = 0; i < nL; i++) {
         const dc = `${colLetter(8 + i)}${rDist}`;
         const ac = `${colLetter(8 + i)}${rArea}`;
         rowCells.push({
-          f: `${ac}*(MAX(-${fydR},MIN(${fydR},${ecuR}*((D${r}-${dc})/D${r})*200000))-IF(${dc}<=E${r},${fcdR},0))`,
+          f: `${ac}*(MAX(-${pstR},MIN(${pscR},0.002*((D${r}-${dc})/D${r})*200000))-IF(${dc}<=E${r},${pccR},0))`,
           v: 0, s: S.NUM0
         });
       }
@@ -601,12 +588,12 @@ function buildNMEnvelopeSheet(sheet1Name, config, lang, S) {
     }
 
     sb.addRow([
-      { v: 'Squash', s: S.TEXT_C },
-      { f: `(${fcdR}*(G${rArea}-E${rArea})+${fydR}*E${rArea})/1000`, v: cfg.env.Nuz_kN, s: S.NUM1_BOLD },
+      { v: 'Concentric', s: S.TEXT_C },
+      { f: `(${pccR}*(G${rArea}-E${rArea})+${pscR}*E${rArea})/1000`, v: cfg.env.Nuz_kN, s: S.NUM1_BOLD },
       { f: `0*E${rArea}`, v: 0, s: S.NUM1 },
       { f: `G${rDist}*3`, v: cfg.hVal * 3, s: S.NUM1 },
       { f: `G${rDist}`, v: cfg.hVal, s: S.NUM1 },
-      { f: `(${fcdR}*(G${rArea}-E${rArea}))/1000`, v: 0, s: S.NUM1 },
+      { f: `(${pccR}*(G${rArea}-E${rArea}))/1000`, v: 0, s: S.NUM1 },
       { f: `0*G${rDist}`, v: 0, s: S.NUM1 }
     ], 19);
 
@@ -617,42 +604,42 @@ function buildNMEnvelopeSheet(sheet1Name, config, lang, S) {
   return { xml: sb.toXml('landscape', false), ranges };
 }
 
-function addNMInterpSteps(ctx, labelPrefix, sh2Name, range, nCellRef, nVal, expectedMcap, expectedNbal, S) {
+function addWorkingNMInterpSteps(ctx, labelPrefix, sh2Name, range, nExpr, nVal, crRef, expectedMcapAllow, S) {
   const { addStep, L } = ctx;
   const sh2 = `'${sh2Name.replace(/'/g, "''")}'`;
   const nRng = `${sh2}!B${range.firstDataRow}:B${range.lastDataRow}`;
   const mRng = `${sh2}!C${range.firstDataRow}:C${range.lastDataRow}`;
   const nRows = range.lastDataRow - range.firstDataRow + 1;
 
-  const rNbal = addStep(`${labelPrefix} — ${L('Balanced Axial Load (from N–M Curve)', '界限軸力 (來自 N-M 曲線)')}`, 'N_bal', '= MAX(0, INDEX(N_range, MATCH(MAX(M_range), M_range, 0)))', { f: `MAX(0,INDEX(${nRng},MATCH(MAX(${mRng}),${mRng},0)))`, v: expectedNbal, s: S.NUM1 }, 'kN', { f: `MAX(${mRng})`, v: 0, s: S.NUM1 }, { v: 'M_max (kNm)', s: S.TEXT_C });
-  const rIdx = addStep(`${labelPrefix} — ${L('N–M Envelope Bracket Index', 'N-M 曲線插值區間索引')}`, 'k_idx', '= MIN(n−1, MAX(1, MATCH(N, N_range, 1)))', { f: `IF(OR(${nCellRef}<INDEX(${nRng},1),${nCellRef}>INDEX(${nRng},${nRows})),1,MIN(${nRows - 1},MAX(1,MATCH(${nCellRef},${nRng},1))))`, v: 10, s: S.NUM0 }, '—', { f: `INDEX(${nRng},D${ctx.sb.nextRowNum()})`, v: nVal, s: S.NUM1 }, { v: 'N₁ (kN)', s: S.TEXT_C });
-  const rN2 = addStep(`${labelPrefix} — ${L('Upper Bracket Point (N₂, M₁, M₂)', '插值上界點 (N₂, M₁, M₂)')}`, 'N₂', '= INDEX(N_range, k+1) ; M₁, M₂ from N–M Sheet', { f: `INDEX(${nRng},D${rIdx}+1)`, v: nVal, s: S.NUM1 }, 'kN', { f: `INDEX(${mRng},D${rIdx})`, v: expectedMcap, s: S.NUM1 }, { v: 'M₁ (kNm)', s: S.TEXT_C });
-  const rMcap = addStep(`${labelPrefix} — ${L('Interpolated Moment Resistance', '軸力對應抗彎承載力')}`, 'M_cap(N)', '= M₁ + ((N − N₁)/(N₂ − N₁))·(M₂ − M₁)', { f: `IF(OR(${nCellRef}>INDEX(${nRng},${nRows}),${nCellRef}<INDEX(${nRng},1)),0,MAX(0,IF(ABS(D${rN2}-F${rIdx})<0.001,MAX(F${rN2},INDEX(${mRng},D${rIdx}+1)),F${rN2}+((${nCellRef}-F${rIdx})/(D${rN2}-F${rIdx}))*(INDEX(${mRng},D${rIdx}+1)-F${rN2}))))`, v: expectedMcap, s: S.NUM1_BOLD }, 'kNm', { f: `INDEX(${mRng},D${rIdx}+1)`, v: expectedMcap, s: S.NUM1 }, { v: 'M₂ (kNm)', s: S.TEXT_C });
-  return { rNbal, rMcap };
+  const rIdx = addStep(`${labelPrefix} — ${L('N–M Bracket Index (at P_eq = P/Cr)', 'N-M 曲線插值索引')}`, 'k_idx', '= MIN(n−1, MAX(1, MATCH(P_eq, P_range, 1)))', { f: `IF(OR(${nExpr}<INDEX(${nRng},1),${nExpr}>INDEX(${nRng},${nRows})),1,MIN(${nRows - 1},MAX(1,MATCH(${nExpr},${nRng},1))))`, v: 10, s: S.NUM0 }, '—', { f: `INDEX(${nRng},D${ctx.sb.nextRowNum()})`, v: nVal, s: S.NUM1 }, { v: 'P₁ (kN)', s: S.TEXT_C });
+  const rN2 = addStep(`${labelPrefix} — ${L('Upper Bracket Point (P₂, M₁)', '插值上界點 (P₂, M₁)')}`, 'P₂', '= INDEX(P_range, k+1) ; M₁ from Sheet 2', { f: `INDEX(${nRng},D${rIdx}+1)`, v: nVal, s: S.NUM1 }, 'kN', { f: `INDEX(${mRng},D${rIdx})`, v: expectedMcapAllow, s: S.NUM1 }, { v: 'M₁ (kNm)', s: S.TEXT_C });
+  const rMcap = addStep(`${labelPrefix} — ${L('Permissible Working Moment (× Cr)', '容許工作抗彎承載力 (× Cr)')}`, 'M_allow', '= C_r · [M₁ + ((P_eq − P₁)/(P₂ − P₁))·(M₂ − M₁)]', { f: `IF(OR(${crRef}<=0.01,${nExpr}>INDEX(${nRng},${nRows}),${nExpr}<INDEX(${nRng},1)),0,${crRef}*MAX(0,IF(ABS(D${rN2}-F${rIdx})<0.001,MAX(F${rN2},INDEX(${mRng},D${rIdx}+1)),F${rN2}+((${nExpr}-F${rIdx})/(D${rN2}-F${rIdx}))*(INDEX(${mRng},D${rIdx}+1)-F${rN2}))))`, v: expectedMcapAllow, s: S.NUM1_BOLD }, 'kNm', { f: `INDEX(${mRng},D${rIdx}+1)`, v: expectedMcapAllow, s: S.NUM1 }, { v: 'M₂ (kNm)', s: S.TEXT_C });
+  return { rMcap };
 }
 
-// ==================== MODULE 1: RC BEAM (WITH CL. 3.4.5.13 TORSION) ====================
+// ==================== MODULE 1: RC BEAM (SLS WORKING STRESS / LOAD-FACTOR) ====================
 function buildBeamWorkbook(d, res, lang, S) {
-  const sheetNames = lang === 'zh' ? ['梁設計計算書', '構件總表數據'] : ['Beam Calc Sheet', 'Schedule Data'];
-  const ctx = createSheetContext(lang, S, 'RC BEAM (Cl. 3.4 & Torsion)', '鋼筋混凝土梁 (Cl. 3.4 & 抗扭)', d.ref);
-  const { sb, L, passWord, failWord, naWord, addStep, addSectionHeader, addStressBlockSteps, addVcSteps, finalizeSummary } = ctx;
-  const g = res.geometry, fl = res.flexure, sh = res.shear, tor = res.torsion, df = res.deflection, dt = res.detailing;
+  const sheetNames = lang === 'zh' ? ['梁設計計算書(SLS)', '構件總表數據'] : ['Beam Calc (SLS)', 'Schedule Data'];
+  const ctx = createSheetContext(lang, S, 'RC BEAM (SLS Working Stress & Cl. 3.28 Torsion)', '鋼筋混凝土梁 (SLS 容許應力與抗扭)', d.ref);
+  const { sb, L, passWord, failWord, naWord, addStep, addSectionHeader, addTable31Steps, finalizeSummary } = ctx;
+  const g = res.geometry, m = res.material, fl = res.flexure, sh = res.shear, tor = res.torsion, df = res.deflection, dt = res.detailing;
   const isFlanged = d.beamType === 'flanged';
 
-  addSectionHeader('SECTION A. DESIGN INPUTS (BLUE CELLS = EDITABLE INPUTS)', 'A. 設計輸入參數 (藍色底格為可編輯輸入)');
-  const rFcu = addStep(L('Concrete Cube Strength', '混凝土立方體強度'), 'f_cu', 'Concrete grade (C20–C60)', { v: d.fcu, s: S.INP_0 }, 'N/mm²', { v: '—', s: S.TEXT_C }, { v: 'Input', s: S.BADGE_INFO });
-  const rFy = addStep(L('Main Rebar Yield Strength', '縱向主筋屈服強度'), 'f_y', '460 (T) / 250 (R) ; f_yd = 0.87 × f_y', { v: d.fy, s: S.INP_0 }, 'N/mm²', { f: `0.87*D${sb.nextRowNum()}`, v: 0.87 * d.fy, s: S.NUM1 }, { v: 'f_yd (MPa)', s: S.TEXT_C });
-  const rFyv = addStep(L('Link Yield Strength', '箍筋屈服強度'), 'f_yv', '460 (T) / 250 (R) ; f_yvd = 0.87 × f_yv', { v: d.fyv, s: S.INP_0 }, 'N/mm²', { f: `0.87*D${sb.nextRowNum()}`, v: 0.87 * d.fyv, s: S.NUM1 }, { v: 'f_yvd (MPa)', s: S.TEXT_C });
+  addSectionHeader('SECTION A. DESIGN INPUTS — UNFACTORED WORKING LOADS (SLS)', 'A. 設計輸入參數 — 正常使用荷載 (SLS，藍色底格為可編輯輸入)');
+  const rFcu = addStep(L('Concrete Grade (Table 3.1)', '混凝土強度等級 (表 3.1)'), 'f_cu', 'Grades C20–C45', { v: d.fcu, s: S.INP_0 }, 'N/mm²', { v: '—', s: S.TEXT_C }, { v: 'Input', s: S.BADGE_INFO });
+  const rWind = addStep(L('Wind Stress Factor (Cl. 3.1.6)', '風載容許應力係數 (Cl. 3.1.6)'), 'k_wind', '1.00 (Gravity) / 1.25 (+25% Wind)', { v: d.windCase ? 1.25 : 1.0, s: S.INP_2 }, '—');
+  const rFy = addStep(L('Main Bar Grade (Table 3.2)', '縱向主筋等級 (表 3.2)'), 'f_y', '460 (T: pst=230, psc=175) / 250 (R: 140, 135)', { v: d.fy, s: S.INP_0 }, 'N/mm²', { f: `MIN(250,D${rWind}*IF(D${sb.nextRowNum()}<=300,140,230))`, v: m.pst, s: S.NUM1_BOLD }, { v: 'p_st (MPa)', s: S.TEXT_C });
+  const rFyv = addStep(L('Link Steel Grade (Table 3.2)', '箍筋鋼材等級 (表 3.2)'), 'f_yv', '460 (T: psv=175) / 250 (R: psv=140)', { v: d.fyv, s: S.INP_0 }, 'N/mm²', { f: `MIN(250,D${rWind}*IF(D${sb.nextRowNum()}<=300,140,175))`, v: m.psv, s: S.NUM1_BOLD }, { v: 'p_sv (MPa)', s: S.TEXT_C });
   const rCov = addStep(L('Nominal Cover', '混凝土保護層'), 'c', 'Nominal cover to links', { v: d.cover, s: S.INP_0 }, 'mm');
   const rBw = addStep(L('Beam Web Width', '梁腹板寬度'), 'b_w', 'Web breadth', { v: d.bw, s: S.INP_0 }, 'mm');
-  const rBf = addStep(L('Effective Flange Width', '有效翼緣寬度'), 'b_f', isFlanged ? 'Flanged T/L-beam effective width' : 'Same as bw (Rectangular)', { v: isFlanged ? d.bf : d.bw, s: S.INP_0 }, 'mm', { f: isFlanged ? `MAX(D${rBw},D${sb.nextRowNum()})` : `D${rBw}`, v: g.bf, s: S.NUM0 }, { v: 'b_eff', s: S.TEXT_C });
+  const rBf = addStep(L('Effective Flange Width', '有效翼緣寬度'), 'b_f', isFlanged ? 'Flanged T/L-beam width' : 'Same as bw (Rectangular)', { v: isFlanged ? d.bf : d.bw, s: S.INP_0 }, 'mm', { f: isFlanged ? `MAX(D${rBw},D${sb.nextRowNum()})` : `D${rBw}`, v: g.bf, s: S.NUM0 }, { v: 'b_eff', s: S.TEXT_C });
   const rHf = addStep(L('Flange Thickness', '翼緣厚度'), 'h_f', isFlanged ? 'Slab/flange depth' : '0 (Rectangular)', { v: isFlanged ? d.hf : 0, s: S.INP_0 }, 'mm');
   const rH = addStep(L('Overall Beam Depth', '梁截面總高'), 'h', 'Overall depth', { v: d.h, s: S.INP_0 }, 'mm');
   const rSpan = addStep(L('Effective Span', '有效跨度'), 'L', 'L_mm = L × 1000', { v: d.span_m, s: S.INP_2 }, 'm', { f: `D${sb.nextRowNum()}*1000`, v: d.span_m * 1000, s: S.NUM0 }, { v: 'L_mm', s: S.TEXT_C });
-  const rBaseLd = addStep(L('Basic Span/Depth Ratio (Rect)', '基本跨高比 (表 3.10)'), 'L/d_0', `Support: ${d.support} (20 simple / 26 cont / 7 cant)`, { v: d.support === 'cantilever' ? 7 : d.support === 'simple' ? 20 : 26, s: S.INP_1 }, '—');
-  const rM = addStep(L('Design Bending Moment (ULS)', '設計彎矩 (ULS)'), 'M', 'M_Nmm = |M| × 10⁶', { v: d.M_kNm, s: S.INP_1 }, 'kNm', { f: `ABS(D${sb.nextRowNum()})*1000000`, v: Math.abs(d.M_kNm) * 1e6, s: S.NUM0 }, { v: 'N·mm', s: S.TEXT_C });
-  const rV = addStep(L('Design Shear Force (ULS)', '設計剪力 (ULS)'), 'V', 'V_N = |V| × 10³', { v: d.V_kN, s: S.INP_1 }, 'kN', { f: `ABS(D${sb.nextRowNum()})*1000`, v: Math.abs(d.V_kN) * 1e3, s: S.NUM0 }, { v: 'N', s: S.TEXT_C });
-  const rT = addStep(L('Design Torsion Moment (ULS)', '設計扭矩 (ULS)'), 'T', 'T_Nmm = |T| × 10⁶ (Cl. 3.4.5.13)', { v: d.T_kNm || 0, s: S.INP_2 }, 'kNm', { f: `ABS(D${sb.nextRowNum()})*1000000`, v: Math.abs(d.T_kNm || 0) * 1e6, s: S.NUM0 }, { v: 'N·mm', s: S.TEXT_C });
+  const rAllowLh = addStep(L('Table 3.3 Span/Overall Depth Limit', '表 3.3 跨高比限值 (L/h)'), '(L/h)_0', `Support: ${d.support} (20 simple / 25 cont / 10 cant)`, { v: df.allowSpanDepth, s: S.INP_0 }, '—');
+  const rM = addStep(L('Working Bending Moment (SLS)', '工作彎矩 M (SLS 未乘係數)'), 'M', 'M_Nmm = |M| × 10⁶', { v: d.M_kNm, s: S.INP_1 }, 'kNm', { f: `ABS(D${sb.nextRowNum()})*1000000`, v: Math.abs(d.M_kNm) * 1e6, s: S.NUM0 }, { v: 'N·mm', s: S.TEXT_C });
+  const rV = addStep(L('Working Shear Force Q (SLS)', '工作剪力 Q (SLS 未乘係數)'), 'Q', 'Q_N = |Q| × 10³', { v: d.V_kN, s: S.INP_1 }, 'kN', { f: `ABS(D${sb.nextRowNum()})*1000`, v: Math.abs(d.V_kN) * 1e3, s: S.NUM0 }, { v: 'N', s: S.TEXT_C });
+  const rT = addStep(L('Working Torsion Moment T (SLS)', '工作扭矩 T (SLS 未乘係數)'), 'T', 'T_Nmm = |T| × 10⁶ (Cl. 3.28)', { v: d.T_kNm || 0, s: S.INP_2 }, 'kNm', { f: `ABS(D${sb.nextRowNum()})*1000000`, v: Math.abs(d.T_kNm || 0) * 1e6, s: S.NUM0 }, { v: 'N·mm', s: S.TEXT_C });
   const rNBot = addStep(L('Bottom Tension Bars Count', '底層受拉鋼筋支數'), 'n_bot', 'Number of bottom bars', { v: d.nBot, s: S.INP_0 }, 'nos');
   const rDiaBot = addStep(L('Bottom Bar Diameter', '底層鋼筋直徑'), 'Ø_bot', 'As,prov = n_bot × π·Ø²/4', { v: d.diaBot, s: S.INP_0 }, 'mm', { f: `D${rNBot}*PI()*D${sb.nextRowNum()}^2/4`, v: fl.AsProv, s: S.NUM0 }, { v: 'As,prov (mm²)', s: S.TEXT_C });
   const rNTop = addStep(L('Top Bars Count', '頂層受壓/架立鋼筋支數'), 'n_top', 'Number of top bars', { v: d.nTop, s: S.INP_0 }, 'nos');
@@ -664,82 +651,71 @@ function buildBeamWorkbook(d, res, lang, S) {
   sb.addBlankRow(8);
   addSectionHeader('SECTION B. STEP-BY-STEP CALCULATIONS (100% LIVE EXCEL FORMULAS)', 'B. 逐條詳細規範計算步驟 (100% Excel 實時公式)');
 
-  // 1. FLEXURE
-  sb.addMergedBanner(`1. ${L('FLEXURAL DESIGN', '抗彎設計')} — HK CoP 1987 Cl. 3.4.4.4 & Fig. 3.3 (K\' = 0.156)`, S.CHK_HDR, 7, 20);
-  const { rFcd, rLam, rKp } = addStressBlockSteps(rFcu, d.fcu);
-  const rD = addStep(L('Effective Depth (Tension)', '有效高度 (受拉)'), 'd', '= h − c − Ø_link − Ø_bot/2', { f: `D${rH}-D${rCov}-D${rLinkDia}-D${rDiaBot}/2`, v: g.d, s: S.NUM1_BOLD }, 'mm', { f: `D${rCov}+D${rLinkDia}+D${rDiaTop}/2`, v: g.dPrime, s: S.NUM1 }, { v: 'd\' (mm)', s: S.TEXT_C });
+  // 1. FLEXURE (LOAD-FACTOR METHOD, SLS WORKING MOMENT)
+  sb.addMergedBanner(`1. ${L('FLEXURAL DESIGN — LOAD-FACTOR METHOD (SLS)', '抗彎設計 — 荷載係數法 (SLS)')} — Cl. 3.1.3, Tables 3.1–3.2`, S.CHK_HDR, 7, 20);
+  const { rPcb, rPv, rPba } = addTable31Steps(rFcu, rWind, m);
+  const rPsc = addStep(L('Permissible Steel Compression Stress (Tbl 3.2)', '鋼筋受壓容許應力 (表 3.2)'), 'p_sc', '= MIN(250, k_wind × IF(fy≤300, 135, 175))', { f: `MIN(250,D${rWind}*IF(D${rFy}<=300,135,175))`, v: m.psc, s: S.NUM1 }, 'N/mm²', { f: `0.5*D${rPcb}*((15*D${rPcb})/(15*D${rPcb}+F${rFy}))*(1-((15*D${rPcb})/(15*D${rPcb}+F${rFy}))/3)`, v: m.Q_elas, s: S.NUM3 }, { v: 'Q_elas (m=15)', s: S.TEXT_C });
+  const rD = addStep(L('Effective Depth d & d\'', '有效高度 d 與 d\''), 'd', '= h − c − Ø_link − Ø_bot/2', { f: `D${rH}-D${rCov}-D${rLinkDia}-D${rDiaBot}/2`, v: g.d, s: S.NUM1_BOLD }, 'mm', { f: `D${rCov}+D${rLinkDia}+D${rDiaTop}/2`, v: g.dPrime, s: S.NUM1 }, { v: 'd\' (mm)', s: S.TEXT_C });
 
-  let rK, rZ, rX, rAsReq, rAsPrimeReq;
-  const fscCached = +Math.min(0.87 * d.fy, Math.max(0, 0.0035 * ((fl.x - g.dPrime) / Math.max(1, fl.x)) * 200000)).toFixed(1);
+  let rLa, rAsReq, rAsPrimeReq;
   if (isFlanged) {
-    const rMf = addStep(L('Flange Moment Capacity', '翼緣抗彎承載力'), 'M_f', '= f_cd × b_eff × h_f × (d − h_f/2) / 10⁶', { f: `D${rFcd}*F${rBf}*D${rHf}*(D${rD}-D${rHf}/2)/1000000`, v: 0, s: S.NUM1 }, 'kNm', { f: `ABS(D${rM})`, v: Math.abs(d.M_kNm), s: S.NUM1 }, { f: `IF(ABS(D${rM})<=D${sb.nextRowNum()},"NA in Flange","NA in Web")`, t: 'str', v: fl.flangeGovernsWeb ? 'NA in Web' : 'NA in Flange', s: S.BADGE_INFO });
-    const rMovh = addStep(L('Flange Overhang Moment', '翼緣挑出部分彎矩'), 'M_ovh', '= f_cd × (b_eff − b_w) × h_f × (d − h_f/2) / 10⁶', { f: `D${rFcd}*(F${rBf}-D${rBw})*D${rHf}*(D${rD}-D${rHf}/2)/1000000`, v: 0, s: S.NUM1 }, 'kNm');
-    const rMweb = addStep(L('Web Residual Moment (if NA in Web)', '腹板分擔彎矩'), 'M_web', '= IF(M > M_f, M − M_ovh, M)', { f: `IF(ABS(D${rM})>D${rMf},ABS(D${rM})-D${rMovh},ABS(D${rM}))`, v: 0, s: S.NUM1 }, 'kNm');
-    rK = addStep(L('Moment Factor K', '抗彎係數 K'), 'K', '= IF(M>M_f, M_web/(bw·d²·fcu), M/(b_eff·d²·fcu))', { f: `IF(ABS(D${rM})>D${rMf},(D${rMweb}*1000000)/(D${rBw}*D${rD}^2*D${rFcu}),F${rM}/(F${rBf}*D${rD}^2*D${rFcu}))`, v: fl.K, s: S.NUM4 }, '—', { f: `D${rKp}`, v: fl.kPrime, s: S.NUM3 }, { f: `IF(D${sb.nextRowNum()}<=F${sb.nextRowNum()},"Singly","Doubly")`, t: 'str', v: fl.K <= fl.kPrime ? 'Singly' : 'Doubly', s: S.BADGE_INFO });
-    rZ = addStep(L('Lever Arm z', '內力臂 z'), 'z', '= IF(K≤0.156, MIN(0.95d, d·(0.5+√(0.25−K/0.9))), 0.775·d)', { f: `IF(D${rK}<=D${rKp},MIN(0.95*D${rD},D${rD}*(0.5+SQRT(MAX(0.001,0.25-D${rK}/0.9)))),D${rD}*(1-D${rLam}*F${rLam}/2))`, v: fl.z, s: S.NUM1_BOLD }, 'mm');
-    rX = addStep(L('Neutral Axis Depth x', '受壓區高度 x'), 'x', '= IF(K≤0.156, 2·(d − z)/0.9, 0.5·d)', { f: `IF(D${rK}<=D${rKp},2*(D${rD}-D${rZ})/D${rLam},F${rLam}*D${rD})`, v: fl.x, s: S.NUM1 }, 'mm');
-    const rFsc = addStep(L('Compression Steel Stress (if Doubly)', '受壓鋼筋應力'), 'f_sc', '= MIN(f_yd, MAX(0, 0.0035·(x − d\')/x · 200000))', { f: `MIN(F${rFy},MAX(0,F${rKp}*((D${rX}-F${rD})/MAX(1,D${rX}))*200000))`, v: fscCached, s: S.NUM1 }, 'N/mm²');
-    rAsPrimeReq = addStep(L('Required Compression Steel', '所需受壓鋼筋面積'), 'As\',req', '= IF(K>0.156, MAX(0, (M_eff − 0.156·fcu·b·d²)/(f_sc·(d−d\'))), 0)', { f: `IF(D${rK}>D${rKp},MAX(0,(IF(ABS(D${rM})>D${rMf},D${rMweb}*1000000-D${rKp}*D${rFcu}*D${rBw}*D${rD}^2,F${rM}-D${rKp}*D${rFcu}*F${rBf}*D${rD}^2))/MAX(1,D${rFsc}*(D${rD}-F${rD}))),0)`, v: fl.AsPrimeReq, s: S.NUM0_BOLD }, 'mm²', { f: `F${rDiaTop}`, v: fl.AsPrimeProv, s: S.NUM0 }, { v: 'As\',prov', s: S.TEXT_C });
-    rAsReq = addStep(L('Required Tension Steel (Flexure)', '抗彎計算所需受拉鋼筋'), 'As,req', 'Flange overhang + web / singly or doubly', { f: `IF(ABS(D${rM})>D${rMf},IF(D${rK}<=D${rKp},(D${rMovh}*1000000)/(F${rFy}*(D${rD}-D${rHf}/2))+(D${rMweb}*1000000)/(F${rFy}*D${rZ}),(D${rMovh}*1000000)/(F${rFy}*(D${rD}-D${rHf}/2))+(D${rKp}*D${rFcu}*D${rBw}*D${rD}^2)/(F${rFy}*D${rZ})+(D${rAsPrimeReq}*D${rFsc})/F${rFy}),IF(D${rK}<=D${rKp},F${rM}/(F${rFy}*D${rZ}),(D${rKp}*D${rFcu}*F${rBf}*D${rD}^2)/(F${rFy}*D${rZ})+(D${rAsPrimeReq}*D${rFsc})/F${rFy}))`, v: fl.AsReq, s: S.NUM0_BOLD }, 'mm²');
+    const rMf = addStep(L('Flange Moment Capacity Mf', '翼緣抗彎承載力 Mf'), 'M_f', '= (2/3)·p_cb·b_eff·h_f·(d − h_f/2) / 10⁶', { f: `(2/3)*D${rPcb}*F${rBf}*D${rHf}*(D${rD}-D${rHf}/2)/1000000`, v: 0, s: S.NUM1 }, 'kNm', { f: `ABS(D${rM})`, v: Math.abs(d.M_kNm), s: S.NUM1 }, { f: `IF(ABS(D${rM})<=D${sb.nextRowNum()},"NA in Flange","NA in Web")`, t: 'str', v: fl.flangeGovernsWeb ? 'NA in Web' : 'NA in Flange', s: S.BADGE_INFO });
+    const rMovh = addStep(L('Flange Overhang Moment M_ovh', '翼緣挑出部分彎矩'), 'M_ovh', '= (2/3)·p_cb·(b_eff − bw)·h_f·(d − h_f/2) / 10⁶', { f: `(2/3)*D${rPcb}*(F${rBf}-D${rBw})*D${rHf}*(D${rD}-D${rHf}/2)/1000000`, v: 0, s: S.NUM1 }, 'kNm');
+    const rMweb = addStep(L('Web Residual Moment M_web', '腹板承擔彎矩'), 'M_web', '= IF(M > M_f, M − M_ovh, M)', { f: `IF(ABS(D${rM})>D${rMf},ABS(D${rM})-D${rMovh},ABS(D${rM}))`, v: 0, s: S.NUM1 }, 'kNm');
+    const rK = addStep(L('Flexural Factor K = M / (pcb·b·d²)', '抗彎係數 K (限值 0.25)'), 'K', '≤ 0.25 (Singly) / > 0.25 (Doubly)', { f: `IF(ABS(D${rM})>D${rMf},(D${rMweb}*1000000)/(D${rPcb}*D${rBw}*D${rD}^2),F${rM}/(D${rPcb}*F${rBf}*D${rD}^2))`, v: fl.K, s: S.NUM4 }, '—', { f: `IF(D${rFcu}>0,0.25,0.25)`, v: 0.25, s: S.NUM3 }, { f: `IF(D${sb.nextRowNum()}<=0.25,"Singly","Doubly")`, t: 'str', v: fl.K <= 0.25 ? 'Singly' : 'Doubly', s: S.BADGE_INFO });
+    rLa = addStep(L('Lever Arm la (Load-Factor Method)', '內力臂 la (荷載係數法)'), 'l_a', '= IF(K≤0.25, MIN(0.95d, d·(0.5+√(0.25−0.75K))), 0.75d)', { f: `IF(D${rK}<=0.25,MIN(0.95*D${rD},D${rD}*(0.5+SQRT(MAX(0.001,0.25-0.75*D${rK})))),0.75*D${rD})`, v: fl.la, s: S.NUM1_BOLD }, 'mm');
+    rAsPrimeReq = addStep(L('Required Compression Steel Asc', '所需受壓鋼筋面積'), 'Asc,req', '= IF(K>0.25, (M_eff − 0.25·pcb·b·d²)/(psc·(d−d\')), 0)', { f: `IF(D${rK}>0.25,MAX(0,(IF(ABS(D${rM})>D${rMf},D${rMweb}*1000000-0.25*D${rPcb}*D${rBw}*D${rD}^2,F${rM}-0.25*D${rPcb}*F${rBf}*D${rD}^2))/MAX(1,D${rPsc}*(D${rD}-F${rD}))),0)`, v: fl.AsPrimeReq, s: S.NUM0_BOLD }, 'mm²', { f: `F${rDiaTop}`, v: fl.AsPrimeProv, s: S.NUM0 }, { v: 'As\',prov', s: S.TEXT_C });
+    rAsReq = addStep(L('Required Tension Steel Ast (SLS)', '抗彎所需受拉鋼筋'), 'Ast,req', 'Flange overhang + web / singly or doubly', { f: `IF(ABS(D${rM})>D${rMf},IF(D${rK}<=0.25,(D${rMovh}*1000000)/(F${rFy}*(D${rD}-D${rHf}/2))+(D${rMweb}*1000000)/(F${rFy}*D${rLa}),(D${rMovh}*1000000)/(F${rFy}*(D${rD}-D${rHf}/2))+(0.25*D${rPcb}*D${rBw}*D${rD}^2)/(F${rFy}*D${rLa})+(D${rAsPrimeReq}*D${rPsc})/F${rFy}),IF(D${rK}<=0.25,F${rM}/(F${rFy}*D${rLa}),(0.25*D${rPcb}*F${rBf}*D${rD}^2)/(F${rFy}*D${rLa})+(D${rAsPrimeReq}*D${rPsc})/F${rFy}))`, v: fl.AsReq, s: S.NUM0_BOLD }, 'mm²');
   } else {
-    rK = addStep(L('Moment Factor K', '抗彎係數 K'), 'K', '= M_Nmm / (b_w · d² · f_cu)', { f: `F${rM}/(D${rBw}*D${rD}^2*D${rFcu})`, v: fl.K, s: S.NUM4 }, '—', { f: `D${rKp}`, v: fl.kPrime, s: S.NUM3 }, { f: `IF(D${sb.nextRowNum()}<=F${sb.nextRowNum()},"Singly","Doubly")`, t: 'str', v: fl.K <= fl.kPrime ? 'Singly' : 'Doubly', s: S.BADGE_INFO });
-    rZ = addStep(L('Lever Arm z', '內力臂 z'), 'z', '= IF(K≤0.156, MIN(0.95d, d·(0.5+√(0.25−K/0.9))), 0.775·d)', { f: `IF(D${rK}<=D${rKp},MIN(0.95*D${rD},D${rD}*(0.5+SQRT(MAX(0.001,0.25-D${rK}/0.9)))),D${rD}*(1-D${rLam}*F${rLam}/2))`, v: fl.z, s: S.NUM1_BOLD }, 'mm');
-    rX = addStep(L('Neutral Axis Depth x', '受壓區高度 x'), 'x', '= IF(K≤0.156, 2·(d − z)/0.9, 0.5·d)', { f: `IF(D${rK}<=D${rKp},2*(D${rD}-D${rZ})/D${rLam},F${rLam}*D${rD})`, v: fl.x, s: S.NUM1 }, 'mm');
-    const rFsc = addStep(L('Compression Steel Stress (if Doubly)', '受壓鋼筋應力'), 'f_sc', '= MIN(f_yd, MAX(0, 0.0035·(x − d\')/x · 200000))', { f: `MIN(F${rFy},MAX(0,F${rKp}*((D${rX}-F${rD})/MAX(1,D${rX}))*200000))`, v: fscCached, s: S.NUM1 }, 'N/mm²');
-    rAsPrimeReq = addStep(L('Required Compression Steel', '所需受壓鋼筋面積'), 'As\',req', '= IF(K>0.156, MAX(0, (M − 0.156·fcu·bw·d²)/(f_sc·(d−d\'))), 0)', { f: `IF(D${rK}>D${rKp},MAX(0,(F${rM}-D${rKp}*D${rFcu}*D${rBw}*D${rD}^2)/MAX(1,D${rFsc}*(D${rD}-F${rD}))),0)`, v: fl.AsPrimeReq, s: S.NUM0_BOLD }, 'mm²', { f: `F${rDiaTop}`, v: fl.AsPrimeProv, s: S.NUM0 }, { v: 'As\',prov', s: S.TEXT_C });
-    rAsReq = addStep(L('Required Tension Steel (Flexure)', '抗彎計算所需受拉鋼筋'), 'As,req', '= IF(K≤0.156, M/(fyd·z), 0.156·fcu·bw·d²/(fyd·z) + As\'·fsc/fyd)', { f: `IF(D${rK}<=D${rKp},F${rM}/(F${rFy}*D${rZ}),(D${rKp}*D${rFcu}*D${rBw}*D${rD}^2)/(F${rFy}*D${rZ})+(D${rAsPrimeReq}*D${rFsc})/F${rFy})`, v: fl.AsReq, s: S.NUM0_BOLD }, 'mm²');
+    const rMrc = addStep(L('Concrete Balanced Moment Mr,c', '混凝土單筋界限抗彎能力'), 'Mr,c', '= 0.25 · p_cb · bw · d² / 10⁶ (Cl. 3.1.3)', { f: `0.25*D${rPcb}*D${rBw}*D${rD}^2/1000000`, v: fl.Mrc_kNm, s: S.NUM1_BOLD }, 'kNm', { f: `F${rM}/(D${rPcb}*D${rBw}*D${rD}^2)`, v: fl.K, s: S.NUM4 }, { f: `IF(F${sb.nextRowNum()}<=0.25,"Singly","Doubly")`, t: 'str', v: fl.K <= 0.25 ? 'Singly' : 'Doubly', s: S.BADGE_INFO });
+    rLa = addStep(L('Lever Arm la (Load-Factor Method)', '內力臂 la (荷載係數法)'), 'l_a', '= IF(K≤0.25, MIN(0.95d, d·(0.5+√(0.25−0.75K))), 0.75d)', { f: `IF(F${rMrc}<=0.25,MIN(0.95*D${rD},D${rD}*(0.5+SQRT(MAX(0.001,0.25-0.75*F${rMrc})))),0.75*D${rD})`, v: fl.la, s: S.NUM1_BOLD }, 'mm', { f: `2*(D${rD}-D${sb.nextRowNum()})`, v: fl.x, s: S.NUM1 }, { v: 'd_n (mm)', s: S.TEXT_C });
+    rAsPrimeReq = addStep(L('Required Compression Steel Asc', '所需受壓鋼筋面積'), 'Asc,req', '= IF(K>0.25, (M − Mr,c)/(p_sc·(d − d\')), 0)', { f: `IF(F${rMrc}>0.25,MAX(0,(F${rM}-D${rMrc}*1000000)/MAX(1,D${rPsc}*(D${rD}-F${rD}))),0)`, v: fl.AsPrimeReq, s: S.NUM0_BOLD }, 'mm²', { f: `F${rDiaTop}`, v: fl.AsPrimeProv, s: S.NUM0 }, { v: 'As\',prov', s: S.TEXT_C });
+    rAsReq = addStep(L('Required Tension Steel Ast (SLS)', '抗彎所需受拉鋼筋'), 'Ast,req', '= IF(K≤0.25, M/(p_st·la), Mr,c/(p_st·la) + Asc·p_sc/p_st)', { f: `IF(F${rMrc}<=0.25,F${rM}/(F${rFy}*D${rLa}),(D${rMrc}*1000000)/(F${rFy}*D${rLa})+(D${rAsPrimeReq}*D${rPsc})/F${rFy})`, v: fl.AsReq, s: S.NUM0_BOLD }, 'mm²');
   }
-  const minPctF = isFlanged ? `IF(D${rFy}<=300,0.0032,0.0018)` : `IF(D${rFy}<=300,0.0024,0.0013)`;
-  const rAsMin = addStep(L('Min & Max Tension Steel (Table 3.27)', '最小與最大配筋面積 (表 3.27)'), 'As,min', isFlanged ? '0.18% (T460) / 0.32% (R250) ·bw·h' : '0.13% (T460) / 0.24% (R250) ·bw·h', { f: `${minPctF}*D${rBw}*D${rH}`, v: fl.AsMin, s: S.NUM0 }, 'mm²', { f: `0.04*D${rBw}*D${rH}`, v: fl.AsMax, s: S.NUM0 }, { v: 'As,max', s: S.TEXT_C });
-  const rAsDes = addStep(L('Design Required Tension Steel', '控制所需受拉鋼筋'), 'As,des', '= MAX(As,req, As,min)', { f: `MAX(D${rAsReq},D${rAsMin})`, v: fl.AsDesignReq, s: S.NUM0_BOLD }, 'mm²', { f: `F${rDiaBot}`, v: fl.AsProv, s: S.NUM0 }, { v: 'As,prov', s: S.TEXT_C });
-  const rUrFlex = addStep(L('Flexural Utilization Ratio', '抗彎驗算應力比'), 'UR_flex', '= MAX(As,des/As,prov, As\',req/As\',prov, max-steel)', { f: `MAX(IF(F${rDiaBot}>0,D${rAsDes}/F${rDiaBot},9.99),IF(D${rAsPrimeReq}>0,IF(F${rDiaTop}>0,D${rAsPrimeReq}/F${rDiaTop},9.99),0),IF(F${rDiaBot}>F${rAsMin},F${rDiaBot}/F${rAsMin},0))`, v: fl.ur, s: urStyle(S, fl.ur) }, 'UR', { v: 1.0, s: S.NUM3 }, { f: `IF(D${sb.nextRowNum()}<=1,"${passWord}","${failWord}")`, t: 'str', v: fl.pass ? passWord : failWord, s: fl.pass ? S.BADGE_PASS : S.BADGE_FAIL });
+  const minPctF = isFlanged ? `IF(D${rFy}<=300,0.003,0.0018)` : `IF(D${rFy}<=300,0.0025,0.0015)`;
+  const rAsMin = addStep(L('Min & Max Tension Steel', '最小與最大配筋面積'), 'As,min', isFlanged ? '0.18% (T460) / 0.30% (R250) ·bw·h' : '0.15% (T460) / 0.25% (R250) ·bw·h', { f: `${minPctF}*D${rBw}*D${rH}`, v: fl.AsMin, s: S.NUM0 }, 'mm²', { f: `0.04*D${rBw}*D${rH}`, v: fl.AsMax, s: S.NUM0 }, { v: 'As,max', s: S.TEXT_C });
+  const rAsDes = addStep(L('Design Required Tension Steel', '控制所需受拉鋼筋'), 'As,des', '= MAX(Ast,req, As,min)', { f: `MAX(D${rAsReq},D${rAsMin})`, v: fl.AsDesignReq, s: S.NUM0_BOLD }, 'mm²', { f: `F${rDiaBot}`, v: fl.AsProv, s: S.NUM0 }, { v: 'As,prov', s: S.TEXT_C });
+  const rUrFlex = addStep(L('Flexural Utilization Ratio', '抗彎驗算應力比'), 'UR_flex', '= MAX(As,des/As,prov, Asc,req/As\',prov, max-steel)', { f: `MAX(IF(F${rDiaBot}>0,D${rAsDes}/F${rDiaBot},9.99),IF(D${rAsPrimeReq}>0,IF(F${rDiaTop}>0,D${rAsPrimeReq}/F${rDiaTop},9.99),0),IF(F${rDiaBot}>F${rAsMin},F${rDiaBot}/F${rAsMin},0))`, v: fl.ur, s: urStyle(S, fl.ur) }, 'UR', { v: 1.0, s: S.NUM3 }, { f: `IF(D${sb.nextRowNum()}<=1,"${passWord}","${failWord}")`, t: 'str', v: fl.pass ? passWord : failWord, s: fl.pass ? S.BADGE_PASS : S.BADGE_FAIL });
 
-  // 2. SHEAR (Cl. 3.4.5, vmax <= 5.0 MPa, Table 3.9 with min links depthFactor >= 1.0)
-  sb.addMergedBanner(`2. ${L('SHEAR CAPACITY & STIRRUPS', '抗剪承載力與箍筋設計')} — Cl. 3.4.5 & Table 3.9 (vmax ≤ 5.0 MPa)`, S.CHK_HDR, 7, 20);
-  const rVmax = addStep(L('Design Shear Stress v & Crushing Limit', '設計剪應力 v 與限值 vmax'), 'v', '= V_N / (b_w · d) ≤ MIN(0.8·√fcu, 5.0)', { f: `F${rV}/(D${rBw}*D${rD})`, v: sh.v, s: S.NUM2_BOLD }, 'N/mm²', { f: `MIN(0.8*SQRT(D${rFcu}),5)`, v: sh.vMax, s: S.NUM2 }, { f: `IF(D${sb.nextRowNum()}<=F${sb.nextRowNum()},"${passWord}","FAIL CRUSH")`, t: 'str', v: sh.v <= sh.vMax ? passWord : 'FAIL CRUSH', s: sh.v <= sh.vMax ? S.BADGE_PASS : S.BADGE_FAIL });
-  const { rVc } = addVcSteps('Shear', `F${rDiaBot}`, `D${rBw}`, `D${rD}`, rFcu, { rhoPct: Math.max(0.15, Math.min(3, 100 * fl.AsProv / (d.bw * g.d))), depthFactor: Math.max(1.0, Math.pow(400 / Math.max(50, g.d), 0.25)), fcuFactor: Math.pow(Math.min(40, Math.max(20, d.fcu)) / 25, 1 / 3), vc: sh.vc }, true);
-  const rAsvMin = addStep(L('Minimum Shear Links Asv/sv', '最小抗剪箍筋配筋率'), 'Asv/sv_0', '= 0.4 × b_w / f_yvd', { f: `(0.4*D${rBw})/F${rFyv}`, v: +(0.4 * d.bw / (0.87 * d.fyv)).toFixed(3), s: S.NUM3 }, 'mm²/mm', { f: `MIN(0.75*D${rD},300)`, v: sh.maxLinkSpacing, s: S.NUM0 }, { v: 'sv,max (mm)', s: S.TEXT_C });
-  const rAsvReq = addStep(L('Required Shear Links Asv/sv', '所需抗剪箍筋'), 'Asv/sv', '= IF(v>vc+0.4, MAX(min, bw·(v−vc)/fyvd), min)', { f: `IF(D${rVmax}>D${rVc}+0.4,MAX(D${rAsvMin},(D${rBw}*(D${rVmax}-D${rVc}))/F${rFyv}),D${rAsvMin})`, v: sh.AsvSvReq, s: S.NUM3_BOLD }, 'mm²/mm', { f: `F${rLinkSp}`, v: sh.AsvSvProv, s: S.NUM3 }, { v: 'Provided', s: S.TEXT_C });
-  const rUrShear = addStep(L('Shear Utilization Ratio', '抗剪驗算應力比'), 'UR_V', '= MAX(v/vmax, Asv_req/Asv_prov, sv-check)', { f: `MAX(D${rVmax}/F${rVmax},IF(F${rLinkSp}>0,D${rAsvReq}/F${rLinkSp},9.99),IF(D${rLinkSp}>F${rAsvMin},D${rLinkSp}/F${rAsvMin},0))`, v: sh.ur, s: urStyle(S, sh.ur) }, 'UR', { v: 1.0, s: S.NUM3 }, { f: `IF(D${sb.nextRowNum()}<=1,"${passWord}","${failWord}")`, t: 'str', v: sh.pass ? passWord : failWord, s: sh.pass ? S.BADGE_PASS : S.BADGE_FAIL });
+  // 2. WORKING SHEAR (Cl. 3.2.4: v = Q/(bw*la) <= 4*pv; whole shear by links if v > pv)
+  sb.addMergedBanner(`2. ${L('WORKING SHEAR & STIRRUPS (CP 114 WHOLE-SHEAR RULE)', '正常使用抗剪與箍筋設計')} — Cl. 3.2.4 & Table 3.1`, S.CHK_HDR, 7, 20);
+  const rVmax = addStep(L('Working Shear Stress v vs 4·pv', '工作剪應力 v 與限值 4·pv'), 'v', '= Q_N / (b_w · l_a) ≤ 4 · p_v', { f: `F${rV}/(D${rBw}*D${rLa})`, v: sh.v, s: S.NUM3_BOLD }, 'N/mm²', { f: `F${rPba}`, v: sh.vMax, s: S.NUM2 }, { f: `IF(D${sb.nextRowNum()}<=F${sb.nextRowNum()},"${passWord}","FAIL >4pv")`, t: 'str', v: sh.v <= sh.vMax ? passWord : 'FAIL >4pv', s: sh.v <= sh.vMax ? S.BADGE_PASS : S.BADGE_FAIL });
+  const rAsvMin = addStep(L('Nominal Stirrups & Max Spacing', '構造最小箍筋與最大間距'), 'Asv/sv_0', '= 0.0015 × bw ; sv_max = MIN(la, 300)', { f: `0.0015*D${rBw}`, v: +(0.0015 * d.bw).toFixed(3), s: S.NUM3 }, 'mm²/mm', { f: `MIN(D${rLa},300)`, v: sh.maxLinkSpacing, s: S.NUM0 }, { v: 'sv,max (mm)', s: S.TEXT_C });
+  const rAsvReq = addStep(L('Required Shear Links Asv/sv (SLS)', '所需抗剪箍筋 (v > pv 時全額承擔)'), 'Asv/sv', '= IF(v > p_v, MAX(min, Q_N/(p_sv·l_a)), min)', { f: `IF(D${rVmax}>D${rPv},MAX(D${rAsvMin},F${rV}/(F${rFyv}*D${rLa})),D${rAsvMin})`, v: sh.AsvSvReq, s: S.NUM3_BOLD }, 'mm²/mm', { f: `F${rLinkSp}`, v: sh.AsvSvProv, s: S.NUM3 }, { v: 'Provided', s: S.TEXT_C });
+  const rUrShear = addStep(L('Shear Utilization Ratio', '抗剪驗算應力比'), 'UR_V', '= MAX(v/(4·pv), Asv_req/Asv_prov, sv-check)', { f: `MAX(D${rVmax}/F${rVmax},IF(F${rLinkSp}>0,D${rAsvReq}/F${rLinkSp},9.99),IF(D${rLinkSp}>F${rAsvMin},D${rLinkSp}/F${rAsvMin},0))`, v: sh.ur, s: urStyle(S, sh.ur) }, 'UR', { v: 1.0, s: S.NUM3 }, { f: `IF(D${sb.nextRowNum()}<=1,"${passWord}","${failWord}")`, t: 'str', v: sh.pass ? passWord : failWord, s: sh.pass ? S.BADGE_PASS : S.BADGE_FAIL });
 
-  // 3. TORSION (CL. 3.4.5.13 / BS 8110-2 CL. 2.4 — vtu <= 5.0 MPa)
-  sb.addMergedBanner(`3. ${L('TORSION & SHEAR-TORSION DESIGN', '抗扭與剪扭組合設計')} — Cl. 3.4.5.13 / BS 8110-2 Cl. 2.4 (vtu ≤ 5.0 MPa)`, S.CHK_HDR, 7, 20);
+  // 3. TORSION & COMBINED SHEAR-TORSION (Cl. 3.28 & Table 3.1: vt vs pt, v+vt <= 3.5*pv)
+  sb.addMergedBanner(`3. ${L('WORKING TORSION & SHEAR-TORSION DESIGN', '工作扭矩與剪扭組合設計')} — Cl. 3.28 & Table 3.1 (v + vt ≤ 3.5·pv)`, S.CHK_HDR, 7, 20);
   const rHmin = addStep(L('Web Dimensions h_min / h_max', '截面最小 / 最大邊長'), 'h_min', '= MIN(bw, h) ; h_max = MAX(bw, h)', { f: `MIN(D${rBw},D${rH})`, v: tor.hMin, s: S.NUM0 }, 'mm', { f: `MAX(D${rBw},D${rH})`, v: tor.hMax, s: S.NUM0 }, { v: 'h_max (mm)', s: S.TEXT_C });
   const rX1 = addStep(L('Closed Link Cage Dimensions x1 / y1', '閉口箍筋中心尺寸 x1 / y1'), 'x₁', '= MIN(bw−2c−Ø, h−2c−Ø) ; y₁ = MAX(...)', { f: `MIN(MAX(20,D${rBw}-2*D${rCov}-D${rLinkDia}),MAX(20,D${rH}-2*D${rCov}-D${rLinkDia}))`, v: tor.x1, s: S.NUM1 }, 'mm', { f: `MAX(MAX(20,D${rBw}-2*D${rCov}-D${rLinkDia}),MAX(20,D${rH}-2*D${rCov}-D${rLinkDia}))`, v: tor.y1, s: S.NUM1 }, { v: 'y₁ (mm)', s: S.TEXT_C });
-  const rVt = addStep(L('Torsional Shear Stress vt', '扭轉剪應力 vt'), 'v_t', '= 2·T_Nmm / [h_min²·(h_max − h_min/3)]', { f: `(2*F${rT})/(D${rHmin}^2*(F${rHmin}-D${rHmin}/3))`, v: tor.vt, s: S.NUM3_BOLD }, 'N/mm²', { f: `MIN(0.067*SQRT(D${rFcu}),0.4)`, v: tor.vtMin, s: S.NUM3 }, { f: `IF(F${rT}<=1,"${naWord}",IF(D${sb.nextRowNum()}>F${sb.nextRowNum()},"REINF REQ","NOMINAL"))`, t: 'str', v: !tor.active ? naWord : (tor.needsReinf ? 'REINF REQ' : 'NOMINAL'), s: !tor.active ? S.BADGE_INFO : (tor.needsReinf ? S.BADGE_WARN : S.BADGE_PASS) });
-  const rVcomb = addStep(L('Combined Shear + Torsion (v + vt ≤ vtu)', '剪扭組合應力驗算'), 'v + v_t', '= v + v_t ≤ v_tu = MIN(0.8·√fcu, 5.0)', { f: `D${rVmax}+D${rVt}`, v: tor.vComb, s: S.NUM2_BOLD }, 'N/mm²', { f: `F${rVmax}`, v: tor.vtu, s: S.NUM2 }, { f: `IF(F${rT}<=1,"${naWord}",IF(D${sb.nextRowNum()}<=F${sb.nextRowNum()},"${passWord}","${failWord}"))`, t: 'str', v: !tor.active ? naWord : (tor.vComb <= tor.vtu ? passWord : failWord), s: !tor.active ? S.BADGE_INFO : (tor.vComb <= tor.vtu ? S.BADGE_PASS : S.BADGE_FAIL) });
-  const rSmallLim = addStep(L('Small Section Ceiling (if y₁ < 550 mm)', '小截面抗扭上限 (y₁ < 550)'), 'v_t,lim', '= IF(y₁<550, v_tu·y₁/550, v_tu)', { f: `IF(F${rX1}<550,F${rVmax}*(F${rX1}/550),F${rVmax})`, v: tor.smallSectionLim, s: S.NUM2 }, 'N/mm²', { f: `D${rVt}`, v: tor.vt, s: S.NUM3 }, { f: `IF(F${rT}<=1,"${naWord}",IF(D${rVt}<=D${sb.nextRowNum()},"${passWord}","${failWord}"))`, t: 'str', v: !tor.active ? naWord : (tor.vt <= tor.smallSectionLim ? passWord : failWord), s: !tor.active ? S.BADGE_INFO : (tor.vt <= tor.smallSectionLim ? S.BADGE_PASS : S.BADGE_FAIL) });
-  const rAsvTors = addStep(L('Closed Torsion Links (2 legs)', '所需閉口抗扭箍筋'), 'Asv/sv_T', '= IF(vt>vt,min, T/(0.8·x₁·y₁·f_yvd), 0)', { f: `IF(AND(F${rT}>1,D${rVt}>F${rVt}),F${rT}/(0.8*D${rX1}*F${rX1}*F${rFyv}),0)`, v: tor.AsvSvTorsReq, s: S.NUM3_BOLD }, 'mm²/mm', { f: `(2*PI()*D${rLinkDia}^2/4)/MAX(1,D${rLinkSp})`, v: tor.AsvSvOuter2Prov, s: S.NUM3 }, { v: 'Outer 2L prov', s: S.TEXT_C });
+  const rVt = addStep(L('Working Torsional Stress vt vs pt', '工作扭轉剪應力 vt 與表 3.1 pt'), 'v_t', '= 2·T_Nmm / [h_min²·(h_max − h_min/3)]', { f: `(2*F${rT})/(D${rHmin}^2*(F${rHmin}-D${rHmin}/3))`, v: tor.vt, s: S.NUM3_BOLD }, 'N/mm²', { f: `F${rPv}`, v: tor.vtMin, s: S.NUM3 }, { f: `IF(F${rT}<=1,"${naWord}",IF(D${sb.nextRowNum()}>F${sb.nextRowNum()},"REINF REQ","NOMINAL"))`, t: 'str', v: !tor.active ? naWord : (tor.needsReinf ? 'REINF REQ' : 'NOMINAL'), s: !tor.active ? S.BADGE_INFO : (tor.needsReinf ? S.BADGE_WARN : S.BADGE_PASS) });
+  const rVcomb = addStep(L('Combined Stress (v + vt ≤ 3.5·pv)', '剪扭組合應力驗算 (≤ 3.5·pv)'), 'v + v_t', '= v + v_t ≤ 3.5 · p_v (Cl. 3.28)', { f: `D${rVmax}+D${rVt}`, v: tor.vComb, s: S.NUM2_BOLD }, 'N/mm²', { f: `3.5*D${rPv}`, v: tor.vtu, s: S.NUM2 }, { f: `IF(F${rT}<=1,"${naWord}",IF(D${sb.nextRowNum()}<=F${sb.nextRowNum()},"${passWord}","${failWord}"))`, t: 'str', v: !tor.active ? naWord : (tor.vComb <= tor.vtu ? passWord : failWord), s: !tor.active ? S.BADGE_INFO : (tor.vComb <= tor.vtu ? S.BADGE_PASS : S.BADGE_FAIL) });
+  const rSmallLim = addStep(L('Small Section Ceiling (if y₁ < 550 mm)', '小截面抗扭上限 (y₁ < 550)'), 'v_t,lim', '= IF(y₁<550, 3.5·pv·y₁/550, 3.5·pv)', { f: `IF(F${rX1}<550,F${rVcomb}*(F${rX1}/550),F${rVcomb})`, v: tor.smallSectionLim, s: S.NUM2 }, 'N/mm²', { f: `D${rVt}`, v: tor.vt, s: S.NUM3 }, { f: `IF(F${rT}<=1,"${naWord}",IF(D${rVt}<=D${sb.nextRowNum()},"${passWord}","${failWord}"))`, t: 'str', v: !tor.active ? naWord : (tor.vt <= tor.smallSectionLim ? passWord : failWord), s: !tor.active ? S.BADGE_INFO : (tor.vt <= tor.smallSectionLim ? S.BADGE_PASS : S.BADGE_FAIL) });
+  const rAsvTors = addStep(L('Closed Torsion Links (2 outer legs)', '所需閉口抗扭箍筋'), 'Asv/sv_T', '= IF(vt>pt, T/(0.8·x₁·y₁·p_sv), 0)', { f: `IF(AND(F${rT}>1,D${rVt}>F${rVt}),F${rT}/(0.8*D${rX1}*F${rX1}*F${rFyv}),0)`, v: tor.AsvSvTorsReq, s: S.NUM3_BOLD }, 'mm²/mm', { f: `(2*PI()*D${rLinkDia}^2/4)/MAX(1,D${rLinkSp})`, v: tor.AsvSvOuter2Prov, s: S.NUM3 }, { v: 'Outer 2L prov', s: S.TEXT_C });
   const rAsvComb = addStep(L('Combined Shear + Torsion Links Required', '剪扭合計所需箍筋'), 'Asv/sv_c', '= (Asv/sv)_shear + (Asv/sv)_tors', { f: `D${rAsvReq}+D${rAsvTors}`, v: tor.AsvSvCombReq, s: S.NUM3_BOLD }, 'mm²/mm', { f: `MIN(D${rX1},F${rX1}/2,200)`, v: tor.maxTorsLinkSpacing, s: S.NUM0 }, { v: 'sv,max,T (mm)', s: S.TEXT_C });
-  const rAsTors = addStep(L('Additional Longitudinal Torsion Steel', '額外縱向抗扭鋼筋'), 'As,tors', '= (Asv/sv)_T · (fyv/fy) · (x₁ + y₁)', { f: `D${rAsvTors}*(D${rFyv}/D${rFy})*(D${rX1}+F${rX1})`, v: tor.AsTorsReq, s: S.NUM0_BOLD }, 'mm²', { f: `D${rAsDes}+D${rAsPrimeReq}+D${sb.nextRowNum()}`, v: tor.AsLongTotalReq, s: S.NUM0 }, { v: 'Total Long Req', s: S.TEXT_C });
+  const rAsTors = addStep(L('Additional Longitudinal Torsion Steel', '額外縱向抗扭鋼筋'), 'As,tors', '= (Asv/sv)_T · (p_sv/p_st) · (x₁ + y₁)', { f: `D${rAsvTors}*(F${rFyv}/F${rFy})*(D${rX1}+F${rX1})`, v: tor.AsTorsReq, s: S.NUM0_BOLD }, 'mm²', { f: `D${rAsDes}+D${rAsPrimeReq}+D${sb.nextRowNum()}`, v: tor.AsLongTotalReq, s: S.NUM0 }, { v: 'Total Long Req', s: S.TEXT_C });
   const rUrTors = addStep(L('Governing Torsion Utilization', '控制抗扭驗算應力比'), 'UR_T', '= MAX(crush, small-sec, comb-links, outer-2L, sv_T, long-steel)', { f: `IF(F${rT}<=1,0,MAX(D${rVcomb}/F${rVcomb},IF(F${rX1}<550,D${rVt}/MAX(0.01,D${rSmallLim}),0),IF(D${rVt}>F${rVt},MAX(IF(F${rLinkSp}>0,D${rAsvComb}/F${rLinkSp},9.99),IF(F${rAsvTors}>0,D${rAsvTors}/F${rAsvTors},9.99),IF(D${rLinkSp}>F${rAsvComb},D${rLinkSp}/MAX(1,F${rAsvComb}),0),IF(F${rDiaBot}+F${rDiaTop}>0,F${rAsTors}/(F${rDiaBot}+F${rDiaTop}),9.99)),0)))`, v: tor.ur, s: tor.active ? urStyle(S, tor.ur) : S.NUM3 }, 'UR', { v: 1.0, s: S.NUM3 }, { f: `IF(F${rT}<=1,"${naWord}",IF(D${sb.nextRowNum()}<=1,"${passWord}","${failWord}"))`, t: 'str', v: !tor.active ? naWord : (tor.pass ? passWord : failWord), s: !tor.active ? S.BADGE_INFO : (tor.pass ? S.BADGE_PASS : S.BADGE_FAIL) });
 
-  // 4. DEFLECTION (Table 3.10–3.12 — CRITICAL 1987: fs = (5/8)*fy)
-  sb.addMergedBanner(`4. ${L('DEFLECTION CONTROL (SPAN / DEPTH)', '撓度控制驗算 (跨高比)')} — Tables 3.10, 3.11 (fs = 5/8·fy) & 3.12`, S.CHK_HDR, 7, 20);
-  const rBasicEff = addStep(L('Effective Basic Span/Depth Ratio', '有效基本跨高比'), 'Basic', isFlanged ? 'bw/bf ≤ 0.3 → 0.8×basic, else linear' : '= Basic Rect (Table 3.10)', { f: isFlanged ? `D${rBaseLd}*IF(D${rBw}/F${rBf}<=0.3,0.8,0.8+0.2*((D${rBw}/F${rBf}-0.3)/0.7))` : `D${rBaseLd}`, v: df.basicRatio, s: S.NUM2 }, '—');
-  const rFs = addStep(L('Service Tension Steel Stress (Tbl 3.11)', '正常使用鋼筋應力 (5/8·fy)'), 'f_s', '= (5/8)·fy·MIN(1, As,req / As,prov)', { f: `(5/8)*D${rFy}*MIN(1,D${rAsReq}/MAX(1,F${rDiaBot}))`, v: df.fs, s: S.NUM1 }, 'N/mm²', { f: `F${rM}/(F${rBf}*D${rD}^2)`, v: df.M_bd2, s: S.NUM2 }, { v: 'M/(b·d²)', s: S.TEXT_C });
-  const rMft = addStep(L('Tension Modification Factor (Tbl 3.11)', '受拉鋼筋修正係數'), 'M_ft', '= MIN(2.0, MAX(0.55, 0.55+(477−fs)/(120·(0.9+M/bd²))))', { f: `MIN(2,MAX(0.55,0.55+(477-D${rFs})/(120*(0.9+F${rFs}))))`, v: df.Mft, s: S.NUM3 }, '—', { f: `MIN(1.5,1+(100*F${rDiaTop}/(F${rBf}*D${rD}))/(3+(100*F${rDiaTop}/(F${rBf}*D${rD}))))`, v: df.Mfc, s: S.NUM3 }, { v: 'M_fc (Tbl 3.12)', s: S.TEXT_C });
-  const rAllowLd = addStep(L('Allowable vs Actual Span/Depth', '允許與實際跨高比'), 'L / d', 'Actual = L_mm / d ; Allow = Basic · Mft · Mfc', { f: `F${rSpan}/D${rD}`, v: df.actualSpanDepth, s: S.NUM1_BOLD }, '—', { f: `D${rBasicEff}*D${rMft}*F${rMft}`, v: df.allowSpanDepth, s: S.NUM1_BOLD }, { v: 'Allow L/d', s: S.TEXT_C });
-  const rUrDefl = addStep(L('Deflection Utilization Ratio', '撓度驗算應力比'), 'UR_def', '= Actual(L/d) / Allow(L/d)', { f: `D${rAllowLd}/F${rAllowLd}`, v: df.ur, s: urStyle(S, df.ur) }, 'UR', { v: 1.0, s: S.NUM3 }, { f: `IF(D${sb.nextRowNum()}<=1,"${passWord}","${failWord}")`, t: 'str', v: df.pass ? passWord : failWord, s: df.pass ? S.BADGE_PASS : S.BADGE_FAIL });
-
-  // 5. DETAILING & ANCHORAGE (Table 3.28 & 3.30)
-  sb.addMergedBanner(`5. ${L('CRACK CONTROL, BAR SPACING & ANCHORAGE', '裂縫控制、淨距與錨固長度')} — Tables 3.28 & 3.30`, S.CHK_HDR, 7, 20);
+  // 4. DEFLECTION (Table 3.3 L / h) & 5. DETAILING / BOND
+  sb.addMergedBanner(`4. ${L('DEFLECTION (TABLE 3.3 L/h) & BAR SPACING / BOND', '撓度跨高比 (表 3.3 L/h)、間距與錨固')} — Tables 3.1 & 3.3`, S.CHK_HDR, 7, 20);
+  const rActLh = addStep(L('Actual vs Allowable Span/Overall Depth', '實際與允許跨高比 (L/h)'), 'L / h', 'Actual = L_mm / h ≤ Table 3.3 Limit', { f: `F${rSpan}/D${rH}`, v: df.actualSpanDepth, s: S.NUM2_BOLD }, '—', { f: `D${rAllowLh}`, v: df.allowSpanDepth, s: S.NUM1 }, { v: 'Allow L/h', s: S.TEXT_C });
+  const rUrDefl = addStep(L('Deflection Utilization Ratio (Table 3.3)', '撓度驗算應力比'), 'UR_def', '= Actual(L/h) / Allow(L/h)', { f: `D${rActLh}/F${rActLh}`, v: df.ur, s: urStyle(S, df.ur) }, 'UR', { v: 1.0, s: S.NUM3 }, { f: `IF(D${sb.nextRowNum()}<=1,"${passWord}","${failWord}")`, t: 'str', v: df.pass ? passWord : failWord, s: df.pass ? S.BADGE_PASS : S.BADGE_FAIL });
   const rClearSp = addStep(L('Single-Layer Clear Bar Spacing', '單排鋼筋淨距'), 's_clear', '= (bw − 2c − 2Ø_link − n·Ø_bot) / MAX(1, n−1)', { f: `IF(D${rNBot}>1,(D${rBw}-2*D${rCov}-2*D${rLinkDia}-D${rNBot}*D${rDiaBot})/(D${rNBot}-1),D${rBw}-2*D${rCov}-2*D${rLinkDia}-D${rDiaBot})`, v: dt.clearSpacing, s: S.NUM1 }, 'mm', { f: `MAX(D${rDiaBot},25)`, v: dt.minClearSpacing, s: S.NUM0 }, { v: 'Min clear (mm)', s: S.TEXT_C });
-  const rMaxCrack = addStep(L('Max Crack Spacing & Anchorage l_bd', '裂縫最大間距與錨固長度 (表 3.28)'), 's_max', 's_max = MIN(300, MAX(150, 47000/fs)); β=0.50 T / 0.28 R', { f: `MIN(300,MAX(150,ROUND(47000/MAX(160,D${rFs}),0)))`, v: dt.maxCrackSpacing, s: S.NUM0 }, 'mm', { f: `ROUND((0.87*D${rFy}*D${rDiaBot})/(4*IF(D${rFy}<=300,0.28,0.5)*SQRT(D${rFcu})),0)`, v: dt.lbdBot_mm, s: S.NUM0 }, { v: 'l_bd (mm)', s: S.TEXT_C });
+  const rMaxCrack = addStep(L('Max Bar Spacing & Bond Anchorage l_bd', '最大間距與錨固長度 (表 3.1 pba)'), 's_max', 'l_bd = (p_st·Ø)/(4·p_ba·IF(fy≤300,1,1.4))', { f: `IF(D${rFy}<=300,300,185)`, v: dt.maxCrackSpacing, s: S.NUM0 }, 'mm', { f: `ROUND((F${rFy}*D${rDiaBot})/(4*D${rPba}*IF(D${rFy}<=300,1,1.4)),0)`, v: dt.lbdBot_mm, s: S.NUM0 }, { v: 'l_bd (mm)', s: S.TEXT_C });
   const urDetCached = dt.pass ? +Math.min(0.95, dt.clearSpacing / dt.maxCrackSpacing).toFixed(3) : 1.05;
-  const rUrDet = addStep(L('Spacing & Crack Control UR', '間距與裂縫控制應力比'), 'UR_sp', 'Check s_min ≤ s_clear ≤ s_max', { f: `IF(D${rClearSp}>D${rMaxCrack},MAX(1.01,D${rClearSp}/D${rMaxCrack}),IF(D${rClearSp}<F${rClearSp},MAX(1.01,F${rClearSp}/MAX(1,D${rClearSp})),MIN(0.95,D${rClearSp}/D${rMaxCrack})))`, v: urDetCached, s: dt.pass ? S.UR_PASS : S.UR_FAIL }, 'UR', { v: 1.0, s: S.NUM3 }, { f: `IF(D${sb.nextRowNum()}<=1,"${passWord}","${failWord}")`, t: 'str', v: dt.pass ? passWord : failWord, s: dt.pass ? S.BADGE_PASS : S.BADGE_FAIL });
+  const rUrDet = addStep(L('Spacing & Detailing UR', '間距與構造應力比'), 'UR_sp', 'Check s_min ≤ s_clear ≤ s_max', { f: `IF(D${rClearSp}>D${rMaxCrack},MAX(1.01,D${rClearSp}/D${rMaxCrack}),IF(D${rClearSp}<F${rClearSp},MAX(1.01,F${rClearSp}/MAX(1,D${rClearSp})),MIN(0.95,D${rClearSp}/D${rMaxCrack})))`, v: urDetCached, s: dt.pass ? S.UR_PASS : S.UR_FAIL }, 'UR', { v: 1.0, s: S.NUM3 }, { f: `IF(D${sb.nextRowNum()}<=1,"${passWord}","${failWord}")`, t: 'str', v: dt.pass ? passWord : failWord, s: dt.pass ? S.BADGE_PASS : S.BADGE_FAIL });
 
   const { rRef, rTotal } = finalizeSummary([
-    { name: L('Flexure Capacity', '抗彎承載力'), sym: 'UR_flex', clause: 'Cl. 3.4.4.4 (K\'=0.156)', ref: `D${rUrFlex}`, val: fl.ur, pass: fl.pass },
-    { name: L('Shear Capacity & Links', '抗剪與箍筋'), sym: 'UR_V', clause: 'Cl. 3.4.5 / Tbl 3.9', ref: `D${rUrShear}`, val: sh.ur, pass: sh.pass },
-    { name: L('Torsion & Shear-Torsion', '抗扭與剪扭組合'), sym: 'UR_T', clause: 'Cl. 3.4.5.13 / BS 8110-2', ref: `D${rUrTors}`, val: tor.ur, pass: tor.pass, isNa: !tor.active, naExpr: `F${rT}<=1` },
-    { name: L('Deflection (L/d)', '撓度跨高比'), sym: 'UR_def', clause: 'Tbl. 3.10–3.12 (5/8·fy)', ref: `D${rUrDefl}`, val: df.ur, pass: df.pass },
-    { name: L('Bar Spacing / Cracking', '間距與裂縫控制'), sym: 'UR_sp', clause: 'Cl. 3.12.11 / Tbl 3.30', ref: `D${rUrDet}`, val: urDetCached, pass: dt.pass }
+    { name: L('Flexure Capacity (Load-Factor SLS)', '抗彎承載力 (SLS)'), sym: 'UR_flex', clause: 'Cl. 3.1.3 / Tbl 3.1–2', ref: `D${rUrFlex}`, val: fl.ur, pass: fl.pass },
+    { name: L('Working Shear & Links', '正常使用抗剪與箍筋'), sym: 'UR_V', clause: 'Cl. 3.2.4 / Tbl 3.1', ref: `D${rUrShear}`, val: sh.ur, pass: sh.pass },
+    { name: L('Working Torsion & Shear-Torsion', '工作扭矩與剪扭組合'), sym: 'UR_T', clause: 'Cl. 3.28 / Tbl 3.1', ref: `D${rUrTors}`, val: tor.ur, pass: tor.pass, isNa: !tor.active, naExpr: `F${rT}<=1` },
+    { name: L('Deflection (L/h)', '撓度跨高比 (L/h)'), sym: 'UR_def', clause: 'Table 3.3', ref: `D${rUrDefl}`, val: df.ur, pass: df.pass },
+    { name: L('Bar Spacing & Detailing', '間距與構造'), sym: 'UR_sp', clause: 'Cl. 3.1.4 / Tbl 3.1', ref: `D${rUrDet}`, val: urDetCached, pass: dt.pass }
   ], res.summary.pass, res.summary.maxUR, res.summary.governingCheck);
 
   const sheet2Xml = buildScheduleSheet(
     sheetNames[0],
-    ['Ref', 'bw×h', 'fcu', 'M (kNm)', 'V (kN)', 'T (kNm)', 'As,req', 'As,prov', 'Asv/sv req', 'As,tors', 'Max UR', 'Status'],
+    ['Ref', 'bw×h', 'fcu', 'M_SLS', 'Q_SLS', 'T_SLS', 'Ast,req', 'As,prov', 'Asv/sv', 'As,tors', 'Max UR', 'Status'],
     sh1 => [
       { f: `${sh1}!B${rRef}`, t: 'str', v: d.ref, s: S.TEXT_BOLD },
       { f: `${sh1}!D${rBw}&"x"&${sh1}!D${rH}`, t: 'str', v: `${d.bw}x${d.h}`, s: S.TEXT_C },
@@ -759,24 +735,25 @@ function buildBeamWorkbook(d, res, lang, S) {
   return { sheetNames, sheetsXml: [sb.toXml('portrait', true), sheet2Xml] };
 }
 
-// ==================== MODULE 2: RC SLAB (TABLE 3.15) ====================
+// ==================== MODULE 2: RC SLAB (SLS WORKING LOADS) ====================
 function buildSlabWorkbook(d, res, lang, S) {
-  const sheetNames = lang === 'zh' ? ['樓板設計計算書', '構件總表數據'] : ['Slab Calc Sheet', 'Schedule Data'];
-  const ctx = createSheetContext(lang, S, 'RC SOLID SLAB (Table 3.15 & Cl. 3.5)', '鋼筋混凝土樓板 (表 3.15 & Cl. 3.5)', d.ref);
-  const { sb, L, passWord, failWord, addStep, addSectionHeader, addStressBlockSteps, addVcSteps, finalizeSummary } = ctx;
-  const g = res.geometry, ld = res.loading, fx = res.flexure.x, fyR = res.flexure.y, sh = res.shear, df = res.deflection, dt = res.detailing;
+  const sheetNames = lang === 'zh' ? ['樓板設計計算書(SLS)', '構件總表數據'] : ['Slab Calc (SLS)', 'Schedule Data'];
+  const ctx = createSheetContext(lang, S, 'RC SOLID SLAB (SLS Working Load Design)', '鋼筋混凝土樓板 (SLS 容許應力法)', d.ref);
+  const { sb, L, passWord, failWord, addStep, addSectionHeader, addTable31Steps, finalizeSummary } = ctx;
+  const g = res.geometry, m = res.material, ld = res.loading, fx = res.flexure.x, fyR = res.flexure.y, sh = res.shear, df = res.deflection, dt = res.detailing;
   const isTwoWay = g.slabType === 'two_way';
 
-  addSectionHeader('SECTION A. DESIGN INPUTS (BLUE CELLS = EDITABLE INPUTS)', 'A. 設計輸入參數 (藍色底格為可編輯輸入)');
-  const rFcu = addStep(L('Concrete Cube Strength', '混凝土立方體強度'), 'f_cu', 'Concrete grade (C20–C60)', { v: d.fcu, s: S.INP_0 }, 'N/mm²');
-  const rFy = addStep(L('Rebar Yield Strength', '鋼筋屈服強度'), 'f_y', '460 (T) / 250 (R) ; f_yd = 0.87 × f_y', { v: d.fy, s: S.INP_0 }, 'N/mm²', { f: `0.87*D${sb.nextRowNum()}`, v: 0.87 * d.fy, s: S.NUM1 }, { v: 'f_yd', s: S.TEXT_C });
+  addSectionHeader('SECTION A. DESIGN INPUTS — UNFACTORED WORKING LOADS (SLS)', 'A. 設計輸入參數 — 正常使用荷載 (SLS)');
+  const rFcu = addStep(L('Concrete Grade (Table 3.1)', '混凝土等級 (表 3.1)'), 'f_cu', 'Grades C20–C45', { v: d.fcu, s: S.INP_0 }, 'N/mm²');
+  const rWind = addStep(L('Wind Stress Factor (Cl. 3.1.6)', '風載係數 (Cl. 3.1.6)'), 'k_wind', '1.00 Gravity / 1.25 Wind', { v: d.windCase ? 1.25 : 1.0, s: S.INP_2 }, '—');
+  const rFy = addStep(L('Steel Grade (Table 3.2)', '鋼筋等級 (表 3.2)'), 'f_y', '460 (pst=230) / 250 (pst=140)', { v: d.fy, s: S.INP_0 }, 'N/mm²', { f: `MIN(250,D${rWind}*IF(D${sb.nextRowNum()}<=300,140,230))`, v: m.pst, s: S.NUM1_BOLD }, { v: 'p_st', s: S.TEXT_C });
   const rCov = addStep(L('Nominal Cover', '保護層厚度'), 'c', 'Bottom / top cover', { v: d.cover, s: S.INP_0 }, 'mm');
   const rH = addStep(L('Slab Thickness', '樓板厚度'), 'h', 'Solid slab depth', { v: d.h, s: S.INP_0 }, 'mm');
   const rLx = addStep(L('Short Span lx', '短跨 lx'), 'l_x', 'lx_mm = lx × 1000', { v: d.lx_m, s: S.INP_2 }, 'm', { f: `D${sb.nextRowNum()}*1000`, v: d.lx_m * 1000, s: S.NUM0 }, { v: 'mm', s: S.TEXT_C });
   const rLy = addStep(L('Long Span ly', '長跨 ly'), 'l_y', 'Aspect ratio ly / lx', { v: d.ly_m, s: S.INP_2 }, 'm', { f: `D${sb.nextRowNum()}/MAX(0.2,D${rLx})`, v: g.aspectRatio, s: S.NUM2 }, { v: 'ly/lx', s: S.TEXT_C });
-  const rGk = addStep(L('Dead Load Gk (incl. self-wt)', '恒載標準值 Gk'), 'G_k', 'Characteristic dead load', { v: d.gk_kPa, s: S.INP_2 }, 'kN/m²');
-  const rQk = addStep(L('Imposed Load Qk', '活載標準值 Qk'), 'Q_k', 'Characteristic live load', { v: d.qk_kPa, s: S.INP_2 }, 'kN/m²');
-  const rDiaX = addStep(L('Short-Span Bar Diameter', '短跨主筋直徑'), 'Ø_x', 'Outer layer (larger dx)', { v: d.diaX, s: S.INP_0 }, 'mm');
+  const rGk = addStep(L('Working Dead Load Gk', '恒載標準值 Gk (SLS)'), 'G_k', 'Unfactored dead load', { v: d.gk_kPa, s: S.INP_2 }, 'kN/m²');
+  const rQk = addStep(L('Working Imposed Load Qk', '活載標準值 Qk (SLS)'), 'Q_k', 'Unfactored live load', { v: d.qk_kPa, s: S.INP_2 }, 'kN/m²');
+  const rDiaX = addStep(L('Short-Span Bar Diameter', '短跨主筋直徑'), 'Ø_x', 'Outer layer', { v: d.diaX, s: S.INP_0 }, 'mm');
   const rSpX = addStep(L('Short-Span Bar Spacing', '短跨主筋間距'), 's_x', 'As,x_prov = (πØx²/4)·(1000/sx)', { v: d.spacingX, s: S.INP_0 }, 'mm', { f: `(PI()*D${rDiaX}^2/4)*(1000/D${sb.nextRowNum()})`, v: fx.AsProv, s: S.NUM0 }, { v: 'mm²/m', s: S.TEXT_C });
   const rDiaY = addStep(L('Long-Span / Dist. Bar Ø', '長跨/分佈筋直徑'), 'Ø_y', 'Inner layer', { v: d.diaY, s: S.INP_0 }, 'mm');
   const rSpY = addStep(L('Long-Span / Dist. Spacing', '長跨/分佈筋間距'), 's_y', 'As,y_prov = (πØy²/4)·(1000/sy)', { v: d.spacingY, s: S.INP_0 }, 'mm', { f: `(PI()*D${rDiaY}^2/4)*(1000/D${sb.nextRowNum()})`, v: fyR.AsProv, s: S.NUM0 }, { v: 'mm²/m', s: S.TEXT_C });
@@ -784,78 +761,69 @@ function buildSlabWorkbook(d, res, lang, S) {
   const bPosXVal = isTwoWay ? ld.betaSxPos : (d.oneWaySupport === 'simple' ? 0.125 : d.oneWaySupport === 'continuous' ? 0.086 : 0);
   const bNegXVal = isTwoWay ? ld.betaSxNeg : (d.oneWaySupport === 'cantilever' ? 0.500 : d.oneWaySupport === 'continuous' ? 0.086 : 0);
   const bVxVal = isTwoWay ? ((TABLE_3_15_CASES[d.edgeCase] || TABLE_3_15_CASES.case1).supportType === 'continuous' ? Math.min(0.55, 0.36 + 0.09 * (g.aspectRatio - 1)) : Math.min(0.45, 0.33 + 0.08 * (g.aspectRatio - 1))) : (d.oneWaySupport === 'cantilever' ? 1.0 : d.oneWaySupport === 'simple' ? 0.5 : 0.6);
-  const rBPosX = addStep(L('Moment Coeff β_sx+ (Midspan X)', '短跨跨中彎矩係數'), 'β_sx+', isTwoWay ? `Table 3.15 (${d.edgeCase})` : `One-way (${d.oneWaySupport})`, { v: +bPosXVal.toFixed(4), s: S.INP_4 }, '—');
-  const rBNegX = addStep(L('Moment Coeff β_sx− (Support X)', '短跨支座彎矩係數'), 'β_sx−', isTwoWay ? `Table 3.15 (${d.edgeCase})` : `One-way (${d.oneWaySupport})`, { v: +bNegXVal.toFixed(4), s: S.INP_4 }, '—');
-  const rBPosY = addStep(L('Moment Coeff β_sy+ (Midspan Y)', '長跨跨中彎矩係數'), 'β_sy+', isTwoWay ? `Table 3.15 (${d.edgeCase})` : '0 (One-way)', { v: isTwoWay ? ld.betaSyPos : 0, s: S.INP_4 }, '—');
-  const rBNegY = addStep(L('Moment Coeff β_sy− (Support Y)', '長跨支座彎矩係數'), 'β_sy−', isTwoWay ? `Table 3.15 (${d.edgeCase})` : '0 (One-way)', { v: isTwoWay ? ld.betaSyNeg : 0, s: S.INP_4 }, '—');
-  const rBVx = addStep(L('Shear Force Coeff β_vx', '支座剪力係數'), 'β_vx', 'Table 3.16 / One-way shear factor', { v: +bVxVal.toFixed(4), s: S.INP_4 }, '—');
-  const rBasic = addStep(L('Basic Span/Depth Ratio (Tbl 3.10)', '基本跨高比 (表 3.10)'), 'Basic', '26 cont / 20 simple / 7 cant', { v: df.basicRatio, s: S.INP_1 }, '—');
+  const rBPosX = addStep(L('Moment Coeff β_sx+ (Midspan X)', '短跨跨中彎矩係數'), 'β_sx+', isTwoWay ? `Two-Way (${d.edgeCase})` : `One-way (${d.oneWaySupport})`, { v: +bPosXVal.toFixed(4), s: S.INP_4 }, '—');
+  const rBNegX = addStep(L('Moment Coeff β_sx− (Support X)', '短跨支座彎矩係數'), 'β_sx−', isTwoWay ? `Two-Way (${d.edgeCase})` : `One-way (${d.oneWaySupport})`, { v: +bNegXVal.toFixed(4), s: S.INP_4 }, '—');
+  const rBPosY = addStep(L('Moment Coeff β_sy+ (Midspan Y)', '長跨跨中彎矩係數'), 'β_sy+', isTwoWay ? `Two-Way (${d.edgeCase})` : '0 (One-way)', { v: isTwoWay ? ld.betaSyPos : 0, s: S.INP_4 }, '—');
+  const rBNegY = addStep(L('Moment Coeff β_sy− (Support Y)', '長跨支座彎矩係數'), 'β_sy−', isTwoWay ? `Two-Way (${d.edgeCase})` : '0 (One-way)', { v: isTwoWay ? ld.betaSyNeg : 0, s: S.INP_4 }, '—');
+  const rBVx = addStep(L('Shear Force Coeff β_vx', '支座剪力係數'), 'β_vx', 'Edge shear factor', { v: +bVxVal.toFixed(4), s: S.INP_4 }, '—');
+  const rAllowLh = addStep(L('Table 3.3 Span/Overall Depth Limit', '表 3.3 跨高比限值 (lx/h)'), '(lx/h)_0', '1W: 30/35/12 ; 2W: 35/40', { v: df.allowSpanDepth, s: S.INP_0 }, '—');
 
   sb.addBlankRow(8);
   addSectionHeader('SECTION B. STEP-BY-STEP CALCULATIONS (100% LIVE EXCEL FORMULAS)', 'B. 逐條詳細規範計算步驟 (100% Excel 實時公式)');
 
-  // 1. LOADING & MOMENTS
-  sb.addMergedBanner(`1. ${L('FACTORED LOADING & BENDING MOMENTS', '設計荷載與彎矩計算')} — Table 2.1 & Table 3.15`, S.CHK_HDR, 7, 20);
-  const { rKp } = addStressBlockSteps(rFcu, d.fcu);
-  const rN = addStep(L('Factored UDL Load (Table 2.1)', '設計均佈荷載'), 'n', '= 1.4·Gk + 1.6·Qk', { f: `1.4*D${rGk}+1.6*D${rQk}`, v: ld.n_kPa, s: S.NUM2_BOLD }, 'kN/m²');
-  const rMsxP = addStep(L('Short-Span Midspan & Support Moments', '短跨跨中與支座彎矩'), 'M_sx+', '= β_sx+ · n · lx² ; M_sx− = β_sx− · n · lx²', { f: `D${rBPosX}*D${rN}*D${rLx}^2`, v: ld.MsxPos, s: S.NUM2 }, 'kNm/m', { f: `D${rBNegX}*D${rN}*D${rLx}^2`, v: ld.MsxNeg, s: S.NUM2 }, { v: 'M_sx−', s: S.TEXT_C });
-  const rMgovX = addStep(L('Governing Short-Span Moment', '短跨控制設計彎矩'), 'M_gov,x', '= MAX(M_sx+, M_sx−)', { f: `MAX(D${rMsxP},F${rMsxP})`, v: fx.Mgov, s: S.NUM2_BOLD }, 'kNm/m');
-  const rMsyP = addStep(L('Long-Span Midspan & Support Moments', '長跨跨中與支座彎矩'), 'M_sy+', '= β_sy+ · n · lx² ; M_sy− = β_sy− · n · lx²', { f: `D${rBPosY}*D${rN}*D${rLx}^2`, v: ld.MsyPos, s: S.NUM2 }, 'kNm/m', { f: `D${rBNegY}*D${rN}*D${rLx}^2`, v: ld.MsyNeg, s: S.NUM2 }, { v: 'M_sy−', s: S.TEXT_C });
-  const rMgovY = addStep(L('Governing Long-Span Moment', '長跨控制設計彎矩'), 'M_gov,y', '= MAX(M_sy+, M_sy−)', { f: `MAX(D${rMsyP},F${rMsyP})`, v: fyR.Mgov, s: S.NUM2_BOLD }, 'kNm/m');
-  const rVx = addStep(L('Peak Edge Shear Force', '板邊最大設計剪力'), 'V_x', '= β_vx · n · lx', { f: `D${rBVx}*D${rN}*D${rLx}`, v: ld.Vx_kN_m, s: S.NUM1_BOLD }, 'kN/m');
+  // 1. UNFACTORED WORKING LOADS & MOMENTS
+  sb.addMergedBanner(`1. ${L('UNFACTORED WORKING LOADS (SLS) & MOMENTS', 'SLS 工作荷載與彎矩計算')} — w = 1.0·Gk + 1.0·Qk`, S.CHK_HDR, 7, 20);
+  const { rPcb, rPv, rPba } = addTable31Steps(rFcu, rWind, m);
+  const rW = addStep(L('Total Working UDL (SLS Unfactored)', '總工作均佈荷載 w (SLS)'), 'w', '= 1.0·Gk + 1.0·Qk (No ULS factors)', { f: `D${rGk}+D${rQk}`, v: ld.n_kPa, s: S.NUM2_BOLD }, 'kN/m²');
+  const rMsxP = addStep(L('Short-Span Midspan & Support Moments', '短跨跨中與支座工作彎矩'), 'M_sx+', '= β_sx+ · w · lx² ; M_sx− = β_sx− · w · lx²', { f: `D${rBPosX}*D${rW}*D${rLx}^2`, v: ld.MsxPos, s: S.NUM2 }, 'kNm/m', { f: `D${rBNegX}*D${rW}*D${rLx}^2`, v: ld.MsxNeg, s: S.NUM2 }, { v: 'M_sx−', s: S.TEXT_C });
+  const rMgovX = addStep(L('Governing Short-Span Moment', '短跨控制彎矩'), 'M_gov,x', '= MAX(M_sx+, M_sx−)', { f: `MAX(D${rMsxP},F${rMsxP})`, v: fx.Mgov, s: S.NUM2_BOLD }, 'kNm/m');
+  const rMsyP = addStep(L('Long-Span Midspan & Support Moments', '長跨跨中與支座工作彎矩'), 'M_sy+', '= β_sy+ · w · lx² ; M_sy− = β_sy− · w · lx²', { f: `D${rBPosY}*D${rW}*D${rLx}^2`, v: ld.MsyPos, s: S.NUM2 }, 'kNm/m', { f: `D${rBNegY}*D${rW}*D${rLx}^2`, v: ld.MsyNeg, s: S.NUM2 }, { v: 'M_sy−', s: S.TEXT_C });
+  const rMgovY = addStep(L('Governing Long-Span Moment', '長跨控制彎矩'), 'M_gov,y', '= MAX(M_sy+, M_sy−)', { f: `MAX(D${rMsyP},F${rMsyP})`, v: fyR.Mgov, s: S.NUM2_BOLD }, 'kNm/m');
+  const rVx = addStep(L('Peak Working Edge Shear Force', '板邊最大工作剪力'), 'V_x', '= β_vx · w · lx', { f: `D${rBVx}*D${rW}*D${rLx}`, v: ld.Vx_kN_m, s: S.NUM1_BOLD }, 'kN/m');
 
-  // 2. FLEXURE X & Y
-  sb.addMergedBanner(`2. ${L('FLEXURAL DESIGN — SHORT SPAN (X) & LONG SPAN (Y)', '雙向抗彎配筋計算')} — Cl. 3.4.4.4 (K\' = 0.156)`, S.CHK_HDR, 7, 20);
+  // 2. LOAD-FACTOR FLEXURE X & Y
+  sb.addMergedBanner(`2. ${L('LOAD-FACTOR FLEXURAL DESIGN (SLS)', '荷載係數法雙向抗彎 (SLS)')} — Cl. 3.1.3`, S.CHK_HDR, 7, 20);
   const rDx = addStep(L('Effective Depths dx & dy', '有效高度 dx 與 dy'), 'd_x', '= h − c − Øx/2 ; dy = h − c − Øx − Øy/2', { f: `D${rH}-D${rCov}-D${rDiaX}/2`, v: g.dx, s: S.NUM1_BOLD }, 'mm', { f: `D${rH}-D${rCov}-D${rDiaX}-D${rDiaY}/2`, v: g.dy, s: S.NUM1_BOLD }, { v: 'd_y (mm)', s: S.TEXT_C });
-  const rAsMin = addStep(L('Minimum Slab Steel (Table 3.27)', '最小配筋面積 (表 3.27)'), 'As,min', '= IF(fy≤300, 0.24%, 0.13%) × 1000 × h', { f: `IF(D${rFy}<=300,0.0024,0.0013)*1000*D${rH}`, v: res.flexure.AsMin, s: S.NUM0 }, 'mm²/m');
-  const rKx = addStep(L('Short-Span Moment Factor Kx', '短跨抗彎係數 Kx'), 'K_x', '= (M_gov,x × 10⁶) / (1000 · dx² · fcu)', { f: `(D${rMgovX}*1000000)/(1000*D${rDx}^2*D${rFcu})`, v: fx.K, s: S.NUM4 }, '—', { f: `D${rKp}`, v: fx.kPrime, s: S.NUM3 }, { f: `IF(D${sb.nextRowNum()}<=F${sb.nextRowNum()},"${passWord}","THIN SLAB")`, t: 'str', v: !fx.tooThin ? passWord : 'THIN SLAB', s: !fx.tooThin ? S.BADGE_PASS : S.BADGE_FAIL });
-  const rZx = addStep(L('Short-Span Lever Arm zx', '短跨內力臂 zx'), 'z_x', '= MIN(0.95·dx, dx·(0.5+√(0.25−MIN(Kx,0.156)/0.9)))', { f: `MIN(0.95*D${rDx},D${rDx}*(0.5+SQRT(MAX(0.001,0.25-MIN(D${rKx},D${rKp})/0.9))))`, v: fx.z, s: S.NUM1 }, 'mm');
-  const rAsReqX = addStep(L('Short-Span Required Steel As,x', '短跨計算與設計配筋'), 'As,x', '= MAX(M_gov,x·10⁶ / (fyd·zx), As,min)', { f: `(D${rMgovX}*1000000)/(F${rFy}*D${rZx})`, v: fx.AsReq, s: S.NUM0 }, 'mm²/m', { f: `MAX(D${sb.nextRowNum()},D${rAsMin})`, v: fx.AsDesign, s: S.NUM0_BOLD }, { v: 'As,des,x', s: S.TEXT_C });
-  const rUrFlexX = addStep(L('Short-Span Flexural UR', '短跨抗彎應力比'), 'UR_Mx', '= IF(Kx>0.156, MAX(1.05, Kx/0.156), As,des,x / As,prov,x)', { f: `IF(D${rKx}>D${rKp},MAX(1.05,D${rKx}/D${rKp}),F${rAsReqX}/MAX(1,F${rSpX}))`, v: fx.ur, s: urStyle(S, fx.ur) }, 'UR', { v: 1.0, s: S.NUM3 }, { f: `IF(D${sb.nextRowNum()}<=1,"${passWord}","${failWord}")`, t: 'str', v: fx.pass ? passWord : failWord, s: fx.pass ? S.BADGE_PASS : S.BADGE_FAIL });
+  const rAsMin = addStep(L('Minimum Slab Steel (0.15% T / 0.25% R)', '最小配筋面積'), 'As,min', '= IF(fy≤300, 0.25%, 0.15%) × 1000 × h', { f: `IF(D${rFy}<=300,0.0025,0.0015)*1000*D${rH}`, v: res.flexure.AsMin, s: S.NUM0 }, 'mm²/m');
+  const rKx = addStep(L('Short-Span Factor Kx & Lever Arm la_x', '短跨係數 Kx 與內力臂 la_x'), 'K_x', 'K = M/(pcb·1000·dx²) ≤ 0.25', { f: `(D${rMgovX}*1000000)/(D${rPcb}*1000*D${rDx}^2)`, v: fx.K, s: S.NUM4 }, '—', { f: `MIN(0.95*D${rDx},D${rDx}*(0.5+SQRT(MAX(0.001,0.25-0.75*MIN(D${sb.nextRowNum()},0.25)))))`, v: fx.z, s: S.NUM1 }, { v: 'la_x (mm)', s: S.TEXT_C });
+  const rAsReqX = addStep(L('Short-Span Required Steel As,x', '短跨計算與設計配筋'), 'As,x', '= MAX(M_gov,x·10⁶ / (p_st·la_x), As,min)', { f: `(D${rMgovX}*1000000)/(F${rFy}*F${rKx})`, v: fx.AsReq, s: S.NUM0 }, 'mm²/m', { f: `MAX(D${sb.nextRowNum()},D${rAsMin})`, v: fx.AsDesign, s: S.NUM0_BOLD }, { v: 'As,des,x', s: S.TEXT_C });
+  const rUrFlexX = addStep(L('Short-Span Flexural UR', '短跨抗彎應力比'), 'UR_Mx', '= IF(Kx>0.25, MAX(1.05, Kx/0.25), As,des,x / As,prov,x)', { f: `IF(D${rKx}>0.25,MAX(1.05,D${rKx}/0.25),F${rAsReqX}/MAX(1,F${rSpX}))`, v: fx.ur, s: urStyle(S, fx.ur) }, 'UR', { v: 1.0, s: S.NUM3 }, { f: `IF(D${sb.nextRowNum()}<=1,"${passWord}","${failWord}")`, t: 'str', v: fx.pass ? passWord : failWord, s: fx.pass ? S.BADGE_PASS : S.BADGE_FAIL });
 
-  const rKy = addStep(L('Long-Span Moment Factor Ky', '長跨抗彎係數 Ky'), 'K_y', '= (M_gov,y × 10⁶) / (1000 · dy² · fcu)', { f: `(D${rMgovY}*1000000)/(1000*F${rDx}^2*D${rFcu})`, v: fyR.K, s: S.NUM4 }, '—', { f: `D${rKp}`, v: fyR.kPrime, s: S.NUM3 }, { f: `IF(D${sb.nextRowNum()}<=F${sb.nextRowNum()},"${passWord}","THIN SLAB")`, t: 'str', v: !fyR.tooThin ? passWord : 'THIN SLAB', s: !fyR.tooThin ? S.BADGE_PASS : S.BADGE_FAIL });
-  const rZy = addStep(L('Long-Span Lever Arm zy', '長跨內力臂 zy'), 'z_y', '= MIN(0.95·dy, dy·(0.5+√(0.25−MIN(Ky,0.156)/0.9)))', { f: `MIN(0.95*F${rDx},F${rDx}*(0.5+SQRT(MAX(0.001,0.25-MIN(D${rKy},D${rKp})/0.9))))`, v: fyR.z, s: S.NUM1 }, 'mm');
-  const rAsReqY = addStep(L('Long-Span / Dist. Required Steel', '長跨/分佈計算與設計配筋'), 'As,y', '= MAX(M_gov,y·10⁶ / (fyd·zy), As,min)', { f: `IF(D${rMgovY}>0.01,(D${rMgovY}*1000000)/(F${rFy}*D${rZy}),0)`, v: fyR.AsReq, s: S.NUM0 }, 'mm²/m', { f: `MAX(D${sb.nextRowNum()},D${rAsMin})`, v: fyR.AsDesign, s: S.NUM0_BOLD }, { v: 'As,des,y', s: S.TEXT_C });
-  const rUrFlexY = addStep(L('Long-Span / Dist. Flexural UR', '長跨抗彎應力比'), 'UR_My', '= IF(Ky>0.156, MAX(1.05, Ky/0.156), As,des,y / As,prov,y)', { f: `IF(D${rKy}>D${rKp},MAX(1.05,D${rKy}/D${rKp}),F${rAsReqY}/MAX(1,F${rSpY}))`, v: fyR.ur, s: urStyle(S, fyR.ur) }, 'UR', { v: 1.0, s: S.NUM3 }, { f: `IF(D${sb.nextRowNum()}<=1,"${passWord}","${failWord}")`, t: 'str', v: fyR.pass ? passWord : failWord, s: fyR.pass ? S.BADGE_PASS : S.BADGE_FAIL });
+  const rKy = addStep(L('Long-Span Factor Ky & Lever Arm la_y', '長跨係數 Ky 與內力臂 la_y'), 'K_y', 'K = M/(pcb·1000·dy²) ≤ 0.25', { f: `(D${rMgovY}*1000000)/(D${rPcb}*1000*F${rDx}^2)`, v: fyR.K, s: S.NUM4 }, '—', { f: `MIN(0.95*F${rDx},F${rDx}*(0.5+SQRT(MAX(0.001,0.25-0.75*MIN(D${sb.nextRowNum()},0.25)))))`, v: fyR.z, s: S.NUM1 }, { v: 'la_y (mm)', s: S.TEXT_C });
+  const rAsReqY = addStep(L('Long-Span / Dist. Required Steel', '長跨/分佈計算與設計配筋'), 'As,y', '= MAX(M_gov,y·10⁶ / (p_st·la_y), As,min)', { f: `IF(D${rMgovY}>0.01,(D${rMgovY}*1000000)/(F${rFy}*F${rKy}),0)`, v: fyR.AsReq, s: S.NUM0 }, 'mm²/m', { f: `MAX(D${sb.nextRowNum()},D${rAsMin})`, v: fyR.AsDesign, s: S.NUM0_BOLD }, { v: 'As,des,y', s: S.TEXT_C });
+  const rUrFlexY = addStep(L('Long-Span / Dist. Flexural UR', '長跨抗彎應力比'), 'UR_My', '= IF(Ky>0.25, MAX(1.05, Ky/0.25), As,des,y / As,prov,y)', { f: `IF(D${rKy}>0.25,MAX(1.05,D${rKy}/0.25),F${rAsReqY}/MAX(1,F${rSpY}))`, v: fyR.ur, s: urStyle(S, fyR.ur) }, 'UR', { v: 1.0, s: S.NUM3 }, { f: `IF(D${sb.nextRowNum()}<=1,"${passWord}","${failWord}")`, t: 'str', v: fyR.pass ? passWord : failWord, s: fyR.pass ? S.BADGE_PASS : S.BADGE_FAIL });
 
-  // 3. SHEAR (NO LINKS — vmax <= 5.0 MPa, Table 3.9 depth factor >= 0.67)
-  sb.addMergedBanner(`3. ${L('SLAB SHEAR WITHOUT LINKS', '樓板無箍筋抗剪驗算')} — Cl. 3.5.5 & Table 3.9`, S.CHK_HDR, 7, 20);
-  const rVslab = addStep(L('Design Edge Shear Stress v', '板邊剪應力 v'), 'v', '= (V_x × 1000) / (1000 · dx) ≤ MIN(0.8·√fcu, 5.0)', { f: `(D${rVx}*1000)/(1000*D${rDx})`, v: sh.v, s: S.NUM3_BOLD }, 'N/mm²', { f: `MIN(0.8*SQRT(D${rFcu}),5)`, v: sh.vMax, s: S.NUM2 }, { v: 'v_max', s: S.TEXT_C });
-  const { rVc } = addVcSteps('Slab', `F${rSpX}`, '1000', `D${rDx}`, rFcu, { rhoPct: Math.max(0.15, Math.min(3, 100 * fx.AsProv / (1000 * g.dx))), depthFactor: Math.max(0.67, Math.pow(400 / Math.max(50, g.dx), 0.25)), fcuFactor: Math.pow(Math.min(40, Math.max(20, d.fcu)) / 25, 1 / 3), vc: sh.vc }, false);
-  const rUrShear = addStep(L('Slab Shear Utilization (v ≤ vc)', '樓板抗剪應力比'), 'UR_V', '= MAX(v / vc, v / vmax)', { f: `MAX(D${rVslab}/D${rVc},D${rVslab}/F${rVslab})`, v: sh.ur, s: urStyle(S, sh.ur) }, 'UR', { v: 1.0, s: S.NUM3 }, { f: `IF(D${sb.nextRowNum()}<=1,"${passWord}","${failWord}")`, t: 'str', v: sh.pass ? passWord : failWord, s: sh.pass ? S.BADGE_PASS : S.BADGE_FAIL });
-
-  // 4. DEFLECTION & SPACING (Table 3.11 fs = 5/8*fy)
-  sb.addMergedBanner(`4. ${L('DEFLECTION & BAR SPACING', '撓度與鋼筋間距驗算')} — Tables 3.10–3.11 (fs = 5/8·fy) & Cl. 3.12.11`, S.CHK_HDR, 7, 20);
-  const rMdef = addStep(L('Moment for Deflection Check', '撓度驗算用彎矩'), 'M_def', '= IF(M_sx+ > 0, M_sx+, M_sx−)', { f: `IF(D${rMsxP}>0,D${rMsxP},F${rMsxP})`, v: ld.MsxPos > 0 ? ld.MsxPos : ld.MsxNeg, s: S.NUM2 }, 'kNm/m', { f: `(D${sb.nextRowNum()}*1000000)/(1000*D${rDx}^2)`, v: df.M_bd2, s: S.NUM2 }, { v: 'M/(b·dx²)', s: S.TEXT_C });
-  const rAsDef = addStep(L('Required Steel at Deflection Moment', '撓度彎矩所需鋼筋'), 'As,def', '= (M_def × 10⁶) / (fyd · z_def)', { f: `(D${rMdef}*1000000)/(F${rFy}*MIN(0.95*D${rDx},D${rDx}*(0.5+SQRT(MAX(0.001,0.25-MIN((D${rMdef}*1000000)/(1000*D${rDx}^2*D${rFcu}),D${rKp})/0.9)))))`, v: fx.AsReq, s: S.NUM0 }, 'mm²/m');
-  const rFs = addStep(L('Service Steel Stress fs & Factor Mft', '正常使用應力 fs (5/8·fy) 與 Mft'), 'f_s', '= (5/8)·fy·MIN(1, As,def/As,prov)', { f: `(5/8)*D${rFy}*MIN(1,D${rAsDef}/MAX(1,F${rSpX}))`, v: df.fs, s: S.NUM1 }, 'N/mm²', { f: `MIN(2,MAX(0.55,0.55+(477-D${sb.nextRowNum()})/(120*(0.9+F${rMdef}))))`, v: df.Mft, s: S.NUM3 }, { v: 'M_ft', s: S.TEXT_C });
-  const rLd = addStep(L('Actual vs Allowable Span/Depth', '實際與允許跨高比'), 'lx / dx', 'Actual = lx_mm / dx ; Allow = Basic · Mft', { f: `F${rLx}/D${rDx}`, v: df.actualSpanDepth, s: S.NUM1_BOLD }, '—', { f: `D${rBasic}*F${rFs}`, v: df.allowSpanDepth, s: S.NUM1_BOLD }, { v: 'Allow', s: S.TEXT_C });
-  const rUrDefl = addStep(L('Deflection Utilization Ratio', '撓度應力比'), 'UR_def', '= Actual / Allow', { f: `D${rLd}/F${rLd}`, v: df.ur, s: urStyle(S, df.ur) }, 'UR', { v: 1.0, s: S.NUM3 }, { f: `IF(D${sb.nextRowNum()}<=1,"${passWord}","${failWord}")`, t: 'str', v: df.pass ? passWord : failWord, s: df.pass ? S.BADGE_PASS : S.BADGE_FAIL });
-  const rSpLim = addStep(L('Max Bar Spacing Limits (Cl. 3.12.11)', '最大鋼筋間距限值'), 's_max', 'X ≤ MIN(3dx, 300) ; Y ≤ MIN(3dy, 350)', { f: `MIN(3*D${rDx},300)`, v: dt.maxSpacingMain, s: S.NUM0 }, 'mm', { f: `MIN(3*F${rDx},350)`, v: dt.maxSpacingSec, s: S.NUM0 }, { v: 's_max,y', s: S.TEXT_C });
+  // 3. WORKING SHEAR & TABLE 3.3 DEFLECTION
+  sb.addMergedBanner(`3. ${L('WORKING SHEAR (TABLE 3.1 pv) & DEFLECTION (TABLE 3.3 lx/h)', '樓板工作抗剪 (表 3.1 pv) 與跨高比 (表 3.3 lx/h)')}`, S.CHK_HDR, 7, 20);
+  const rVslab = addStep(L('Working Edge Shear Stress v vs pv', '板邊工作剪應力 v 與容許 pv'), 'v', '= (V_x × 1000) / (1000 · la_x) ≤ p_v', { f: `(D${rVx}*1000)/(1000*F${rKx})`, v: sh.v, s: S.NUM3_BOLD }, 'N/mm²', { f: `D${rPv}`, v: sh.pv, s: S.NUM3 }, { v: 'p_v (MPa)', s: S.TEXT_C });
+  const rUrShear = addStep(L('Slab Shear Utilization (v ≤ pv)', '樓板抗剪應力比'), 'UR_V', '= MAX(v / pv, v / (4·pv))', { f: `MAX(D${rVslab}/D${rPv},D${rVslab}/F${rPba})`, v: sh.ur, s: urStyle(S, sh.ur) }, 'UR', { v: 1.0, s: S.NUM3 }, { f: `IF(D${sb.nextRowNum()}<=1,"${passWord}","${failWord}")`, t: 'str', v: sh.pass ? passWord : failWord, s: sh.pass ? S.BADGE_PASS : S.BADGE_FAIL });
+  const rLh = addStep(L('Actual vs Allowable Span/Depth (Table 3.3)', '實際與允許跨高比 (lx/h)'), 'lx / h', 'Actual = lx_mm / h ≤ Table 3.3 Limit', { f: `F${rLx}/D${rH}`, v: df.actualSpanDepth, s: S.NUM1_BOLD }, '—', { f: `D${rAllowLh}`, v: df.allowSpanDepth, s: S.NUM1_BOLD }, { v: 'Allow lx/h', s: S.TEXT_C });
+  const rUrDefl = addStep(L('Deflection Utilization Ratio', '撓度應力比'), 'UR_def', '= Actual / Allow', { f: `D${rLh}/F${rLh}`, v: df.ur, s: urStyle(S, df.ur) }, 'UR', { v: 1.0, s: S.NUM3 }, { f: `IF(D${sb.nextRowNum()}<=1,"${passWord}","${failWord}")`, t: 'str', v: df.pass ? passWord : failWord, s: df.pass ? S.BADGE_PASS : S.BADGE_FAIL });
+  const rSpLim = addStep(L('Max Bar Spacing Limits', '最大鋼筋間距限值'), 's_max', 'X ≤ MIN(3dx, 300) ; Y ≤ MIN(3dy, 350)', { f: `MIN(3*D${rDx},300)`, v: dt.maxSpacingMain, s: S.NUM0 }, 'mm', { f: `MIN(3*F${rDx},350)`, v: dt.maxSpacingSec, s: S.NUM0 }, { v: 's_max,y', s: S.TEXT_C });
   const urSlabSpCached = dt.pass ? +Math.min(0.95, Math.max(d.spacingX / dt.maxSpacingMain, d.spacingY / dt.maxSpacingSec)).toFixed(3) : 1.05;
   const rUrSp = addStep(L('Bar Spacing Utilization Ratio', '間距驗算應力比'), 'UR_sp', '= MAX(sx/s_max,x, sy/s_max,y)', { f: `IF(AND(D${rSpX}<=D${rSpLim},D${rSpY}<=F${rSpLim}),MIN(0.95,MAX(D${rSpX}/D${rSpLim},D${rSpY}/F${rSpLim})),MAX(1.01,MAX(D${rSpX}/D${rSpLim},D${rSpY}/F${rSpLim})))`, v: urSlabSpCached, s: dt.pass ? S.UR_PASS : S.UR_FAIL }, 'UR', { v: 1.0, s: S.NUM3 }, { f: `IF(D${sb.nextRowNum()}<=1,"${passWord}","${failWord}")`, t: 'str', v: dt.pass ? passWord : failWord, s: dt.pass ? S.BADGE_PASS : S.BADGE_FAIL });
 
   const { rRef, rTotal } = finalizeSummary([
-    { name: L('Short-Span Flexure Mx', '短跨抗彎'), sym: 'UR_Mx', clause: 'Cl. 3.4.4.4 / Tbl 3.15', ref: `D${rUrFlexX}`, val: fx.ur, pass: fx.pass },
-    { name: L('Long-Span / Dist. Steel My', '長跨/分佈筋'), sym: 'UR_My', clause: 'Table 3.27', ref: `D${rUrFlexY}`, val: fyR.ur, pass: fyR.pass },
-    { name: L('Slab Shear (v ≤ vc)', '樓板無箍筋抗剪'), sym: 'UR_V', clause: 'Table 3.9', ref: `D${rUrShear}`, val: sh.ur, pass: sh.pass },
-    { name: L('Deflection (lx/dx)', '撓度跨高比'), sym: 'UR_def', clause: 'Tbl. 3.10–3.11 (5/8·fy)', ref: `D${rUrDefl}`, val: df.ur, pass: df.pass },
-    { name: L('Bar Spacing Limit', '鋼筋間距限值'), sym: 'UR_sp', clause: 'Cl. 3.12.11', ref: `D${rUrSp}`, val: urSlabSpCached, pass: dt.pass }
+    { name: L('Short-Span Flexure Mx (SLS)', '短跨抗彎 (SLS)'), sym: 'UR_Mx', clause: 'Cl. 3.1.3 / Tbl 3.1–2', ref: `D${rUrFlexX}`, val: fx.ur, pass: fx.pass },
+    { name: L('Long-Span / Dist. Steel My', '長跨/分佈筋'), sym: 'UR_My', clause: 'Cl. 3.1.3', ref: `D${rUrFlexY}`, val: fyR.ur, pass: fyR.pass },
+    { name: L('Slab Working Shear (v ≤ pv)', '樓板工作抗剪'), sym: 'UR_V', clause: 'Table 3.1', ref: `D${rUrShear}`, val: sh.ur, pass: sh.pass },
+    { name: L('Deflection (lx/h)', '撓度跨高比'), sym: 'UR_def', clause: 'Table 3.3', ref: `D${rUrDefl}`, val: df.ur, pass: df.pass },
+    { name: L('Bar Spacing Limit', '鋼筋間距限值'), sym: 'UR_sp', clause: 'Detailing', ref: `D${rUrSp}`, val: urSlabSpCached, pass: dt.pass }
   ], res.summary.pass, res.summary.maxUR, res.summary.governingCheck);
 
   const sheet2Xml = buildScheduleSheet(
     sheetNames[0],
-    ['Ref', 'h (mm)', 'lx×ly (m)', 'fcu', 'n (kPa)', 'Mgov,x', 'As,x req', 'v / vc', 'L/d act', 'Max UR', 'Status'],
+    ['Ref', 'h (mm)', 'lx×ly', 'fcu', 'w_SLS', 'Mgov,x', 'As,x req', 'v / pv', 'lx/h', 'Max UR', 'Status'],
     sh1 => [
       { f: `${sh1}!B${rRef}`, t: 'str', v: d.ref, s: S.TEXT_BOLD },
       { f: `${sh1}!D${rH}`, v: d.h, s: S.NUM0 },
       { f: `${sh1}!D${rLx}&"x"&${sh1}!D${rLy}`, t: 'str', v: `${d.lx_m}x${d.ly_m}`, s: S.TEXT_C },
       { f: `${sh1}!D${rFcu}`, v: d.fcu, s: S.NUM0 },
-      { f: `${sh1}!D${rN}`, v: ld.n_kPa, s: S.NUM2 },
+      { f: `${sh1}!D${rW}`, v: ld.n_kPa, s: S.NUM2 },
       { f: `${sh1}!D${rMgovX}`, v: fx.Mgov, s: S.NUM2 },
       { f: `${sh1}!F${rAsReqX}`, v: fx.AsDesign, s: S.NUM0 },
       { f: `${sh1}!D${rVslab}`, v: sh.v, s: S.NUM3 },
-      { f: `${sh1}!D${rLd}`, v: df.actualSpanDepth, s: S.NUM1 },
+      { f: `${sh1}!D${rLh}`, v: df.actualSpanDepth, s: S.NUM1 },
       { f: `${sh1}!D${rTotal}`, v: res.summary.maxUR, s: urStyle(S, res.summary.maxUR) },
       { f: `IF(J3<=1,"${passWord}","${failWord}")`, t: 'str', v: res.summary.pass ? passWord : failWord, s: res.summary.pass ? S.BADGE_PASS : S.BADGE_FAIL }
     ], lang, S
@@ -864,139 +832,134 @@ function buildSlabWorkbook(d, res, lang, S) {
   return { sheetNames, sheetsXml: [sb.toXml('portrait', true), sheet2Xml] };
 }
 
-// ==================== MODULE 3: RC COLUMN (CL. 3.8 & TABLE 3.24 + LIVE N-M SHEET) ====================
+// ==================== MODULE 3: RC COLUMN (SLS + TABLE 3.9 Cr + DUAL LIVE N-M SHEET) ====================
 function buildColumnWorkbook(d, res, lang, S) {
-  const sheetNames = lang === 'zh' ? ['柱設計計算書', 'N-M 相關曲線'] : ['Column Calc Sheet', 'N-M Envelope'];
-  const ctx = createSheetContext(lang, S, 'RC COLUMN (Cl. 3.8 & Table 3.24)', '鋼筋混凝土柱 (Cl. 3.8 & 表 3.24)', d.ref);
-  const { sb, L, passWord, failWord, addStep, addSectionHeader, addStressBlockSteps, addVcSteps, finalizeSummary } = ctx;
-  const g = res.geometry, rb = res.rebar, sl = res.slenderness, bx = res.biaxial, sh = res.shear, dt = res.detailing;
-  const isMajorX = bx.biaxialAxis.startsWith('x');
+  const sheetNames = lang === 'zh' ? ['柱設計計算書(SLS)', 'N-M 相關曲線'] : ['Column Calc (SLS)', 'N-M Envelope'];
+  const ctx = createSheetContext(lang, S, 'RC COLUMN (SLS Working Stress & Table 3.9 Cr)', '鋼筋混凝土柱 (SLS 容許應力與表 3.9 Cr)', d.ref);
+  const { sb, L, passWord, failWord, addStep, addSectionHeader, addTable31Steps, crFormula, finalizeSummary } = ctx;
+  const g = res.geometry, m = res.material, rb = res.rebar, sl = res.slenderness, bx = res.biaxial, sh = res.shear, dt = res.detailing;
 
-  addSectionHeader('SECTION A. DESIGN INPUTS (BLUE CELLS = EDITABLE INPUTS)', 'A. 設計輸入參數 (藍色底格為可編輯輸入)');
-  const rFcu = addStep(L('Concrete Cube Strength', '混凝土立方體強度'), 'f_cu', 'Concrete grade (C20–C60)', { v: d.fcu, s: S.INP_0 }, 'N/mm²');
-  const rFy = addStep(L('Main Bar Yield Strength', '縱向主筋屈服強度'), 'f_y', '460 (T) / 250 (R) ; f_yd = 0.87 × f_y', { v: d.fy, s: S.INP_0 }, 'N/mm²', { f: `0.87*D${sb.nextRowNum()}`, v: 0.87 * d.fy, s: S.NUM1 }, { v: 'f_yd', s: S.TEXT_C });
-  const rFyv = addStep(L('Link Yield Strength', '箍筋屈服強度'), 'f_yv', '460 (T) / 250 (R) ; f_yvd = 0.87 × f_yv', { v: d.fyv, s: S.INP_0 }, 'N/mm²', { f: `0.87*D${sb.nextRowNum()}`, v: 0.87 * d.fyv, s: S.NUM1 }, { v: 'f_yvd', s: S.TEXT_C });
+  addSectionHeader('SECTION A. DESIGN INPUTS — UNFACTORED WORKING LOADS (SLS)', 'A. 設計輸入參數 — 正常使用荷載 (SLS)');
+  const rFcu = addStep(L('Concrete Grade (Table 3.1)', '混凝土等級 (表 3.1)'), 'f_cu', 'Grades C20–C45', { v: d.fcu, s: S.INP_0 }, 'N/mm²');
+  const rWind = addStep(L('Wind Stress Factor (Cl. 3.1.6)', '風載係數 (Cl. 3.1.6)'), 'k_wind', '1.00 Gravity / 1.25 Wind', { v: d.windCase ? 1.25 : 1.0, s: S.INP_2 }, '—');
+  const rFy = addStep(L('Main Bar Grade (Table 3.2)', '縱向主筋等級 (表 3.2)'), 'f_y', '460 (pst=230, psc=175) / 250 (140, 135)', { v: d.fy, s: S.INP_0 }, 'N/mm²', { f: `MIN(250,D${rWind}*IF(D${sb.nextRowNum()}<=300,140,230))`, v: m.pst, s: S.NUM1_BOLD }, { v: 'p_st', s: S.TEXT_C });
+  const rFyv = addStep(L('Link Steel Grade (Table 3.2)', '箍筋等級 (表 3.2)'), 'f_yv', '460 (psv=175) / 250 (psv=140)', { v: d.fyv, s: S.INP_0 }, 'N/mm²', { f: `MIN(250,D${rWind}*IF(D${sb.nextRowNum()}<=300,140,175))`, v: m.psv, s: S.NUM1_BOLD }, { v: 'p_sv', s: S.TEXT_C });
   const rCov = addStep(L('Nominal Cover', '保護層厚度'), 'c', 'Cover to links', { v: d.cover, s: S.INP_0 }, 'mm');
   const rB = addStep(L('Column Width b (parallel x-x)', '柱寬 b'), 'b', 'Width', { v: d.b, s: S.INP_0 }, 'mm');
   const rH = addStep(L('Column Depth h (perp. x-x)', '柱高 h'), 'h', 'Ac = b × h', { v: d.h, s: S.INP_0 }, 'mm', { f: `D${rB}*D${sb.nextRowNum()}`, v: g.Ac, s: S.NUM0 }, { v: 'Ac (mm²)', s: S.TEXT_C });
   const rL0 = addStep(L('Clear Height l₀', '柱淨高 l₀'), 'l₀', 'l₀_mm = l₀ × 1000', { v: d.l0_m, s: S.INP_2 }, 'm', { f: `D${sb.nextRowNum()}*1000`, v: d.l0_m * 1000, s: S.NUM0 }, { v: 'mm', s: S.TEXT_C });
-  const rBetaX = addStep(L('Effective Height Factors βx / βy', '有效高度係數 βx / βy'), 'β_x', `Bracing: ${d.bracing} (short limit = ${sl.shortLimit})`, { v: d.betaX, s: S.INP_2 }, '—', { v: d.betaY, s: S.INP_2 }, { v: 'β_y (Input)', s: S.TEXT_C });
-  const rShortLim = addStep(L('Short Column Slenderness Limit', '短柱長細比限值'), 'λ_lim', '15 (Braced) / 10 (Unbraced)', { v: sl.shortLimit, s: S.INP_0 }, '—');
-  const rN = addStep(L('Factored Axial Load N', '設計軸力 N'), 'N', 'Ultimate axial compression', { v: d.N_kN, s: S.INP_1 }, 'kN');
-  const rMx = addStep(L('Factored Major Moment Mx', '設計強軸彎矩 Mx'), 'M_x', 'About x-x axis', { v: d.Mx_kNm, s: S.INP_1 }, 'kNm');
-  const rMy = addStep(L('Factored Minor Moment My', '設計弱軸彎矩 My'), 'M_y', 'About y-y axis', { v: d.My_kNm, s: S.INP_1 }, 'kNm');
-  const rVx = addStep(L('Factored Shear Force Vx', '設計剪力 Vx'), 'V_x', 'Column shear', { v: d.Vx_kN, s: S.INP_1 }, 'kN');
-  const rNX = addStep(L('Bars along b / h Faces (nX / nY)', '兩邊縱筋數 nX / nY'), 'n_X', 'Total perimeter bars = 2·nX + 2·MAX(0, nY−2)', { v: d.nX, s: S.INP_0 }, 'nos', { v: d.nY, s: S.INP_0 }, { v: 'n_Y (Input)', s: S.TEXT_C });
+  const rBetaX = addStep(L('Effective Height Factors βx / βy', '有效高度係數 βx / βy'), 'β_x', `Bracing: ${d.bracing}`, { v: d.betaX, s: S.INP_2 }, '—', { v: d.betaY, s: S.INP_2 }, { v: 'β_y (Input)', s: S.TEXT_C });
+  const rN = addStep(L('Working Axial Load P (SLS)', '工作軸力 P (SLS)'), 'P', 'Unfactored axial compression', { v: d.N_kN, s: S.INP_1 }, 'kN');
+  const rMx = addStep(L('Working Major Moment Mx (SLS)', '工作強軸彎矩 Mx (SLS)'), 'M_x', 'Unfactored moment about x-x', { v: d.Mx_kNm, s: S.INP_1 }, 'kNm');
+  const rMy = addStep(L('Working Minor Moment My (SLS)', '工作弱軸彎矩 My (SLS)'), 'M_y', 'Unfactored moment about y-y', { v: d.My_kNm, s: S.INP_1 }, 'kNm');
+  const rVx = addStep(L('Working Shear Force Vx (SLS)', '工作剪力 Vx (SLS)'), 'V_x', 'Unfactored shear', { v: d.Vx_kN, s: S.INP_1 }, 'kN');
+  const rNX = addStep(L('Bars along b / h Faces (nX / nY)', '兩邊縱筋數 nX / nY'), 'n_X', 'Total bars = 2·nX + 2·MAX(0, nY−2)', { v: d.nX, s: S.INP_0 }, 'nos', { v: d.nY, s: S.INP_0 }, { v: 'n_Y (Input)', s: S.TEXT_C });
   const rBarDia = addStep(L('Main Bar Diameter', '縱向主筋直徑'), 'Ø_bar', 'A_bar = π·Ø²/4', { v: d.barDia, s: S.INP_0 }, 'mm', { f: `PI()*D${sb.nextRowNum()}^2/4`, v: Math.PI * d.barDia * d.barDia / 4, s: S.NUM1 }, { v: 'A_bar (mm²)', s: S.TEXT_C });
   const rLinkDia = addStep(L('Link Diameter & Spacing', '箍筋直徑與間距'), 'Ø_link', 'Closed links', { v: d.linkDia, s: S.INP_0 }, 'mm', { v: d.linkSpacing, s: S.INP_0 }, { v: 's_v (Input)', s: S.TEXT_C });
 
   sb.addBlankRow(8);
   addSectionHeader('SECTION B. STEP-BY-STEP CALCULATIONS (100% LIVE EXCEL FORMULAS)', 'B. 逐條詳細規範計算步驟 (100% Excel 實時公式)');
 
-  const { rFcd, rLam, rKp } = addStressBlockSteps(rFcu, d.fcu);
-  const rTotBars = addStep(L('Total Bars, Asc & Steel Ratio ρ', '縱筋總數、面積與配筋率'), 'A_sc', '= (2·nX + 2·MAX(0, nY−2)) × A_bar', { f: `(2*D${rNX}+2*MAX(0,F${rNX}-2))*F${rBarDia}`, v: rb.Asc, s: S.NUM0_BOLD }, 'mm²', { f: `(100*D${sb.nextRowNum()})/F${rH}`, v: rb.rhoPct, s: S.NUM2_BOLD }, { v: 'ρ (%)', s: S.TEXT_C });
-  const rDEdge = addStep(L('Edge Distance d_edge & Effective h\' / b\'', '邊距與有效截面 h\' / b\''), 'd_edge', '= c + Ø_link + Ø_bar/2 ; h\' = h − d_edge', { f: `D${rCov}+D${rLinkDia}+D${rBarDia}/2`, v: d.cover + d.linkDia + d.barDia / 2, s: S.NUM1 }, 'mm', { f: `D${rH}-D${sb.nextRowNum()}`, v: g.hPrime, s: S.NUM1 }, { v: 'h\' (mm)', s: S.TEXT_C });
-  const rBPrime = addStep(L('Minor Effective Depth b\'', '弱軸有效深度 b\''), 'b\'', '= b − d_edge', { f: `D${rB}-D${rDEdge}`, v: g.bPrime, s: S.NUM1 }, 'mm');
+  const { rPcb, rPv, rPba } = addTable31Steps(rFcu, rWind, m);
+  const rPsc = addStep(L('Permissible Steel Compression psc (Tbl 3.2)', '鋼筋受壓容許應力 psc'), 'p_sc', '= MIN(250, k_wind × IF(fy≤300, 135, 175))', { f: `MIN(250,D${rWind}*IF(D${rFy}<=300,135,175))`, v: m.psc, s: S.NUM1_BOLD }, 'N/mm²');
+  const rTotBars = addStep(L('Total Bars, Asc & Steel Ratio ρ', '縱筋總面積與配筋率'), 'A_sc', '= (2·nX + 2·MAX(0, nY−2)) × A_bar', { f: `(2*D${rNX}+2*MAX(0,F${rNX}-2))*F${rBarDia}`, v: rb.Asc, s: S.NUM0_BOLD }, 'mm²', { f: `(100*D${sb.nextRowNum()})/F${rH}`, v: rb.rhoPct, s: S.NUM2_BOLD }, { v: 'ρ (%)', s: S.TEXT_C });
+  const rDEdge = addStep(L('Edge Distance d_edge & Effective h\'', '邊距與有效截面 h\''), 'd_edge', '= c + Ø_link + Ø_bar/2 ; h\' = h − d_edge', { f: `D${rCov}+D${rLinkDia}+D${rBarDia}/2`, v: d.cover + d.linkDia + d.barDia / 2, s: S.NUM1 }, 'mm', { f: `D${rH}-D${sb.nextRowNum()}`, v: g.hPrime, s: S.NUM1 }, { v: 'h\' (mm)', s: S.TEXT_C });
 
-  // 1. AXIAL CAPS & LIVE N-M ENVELOPE LINK
-  sb.addMergedBanner(`1. ${L('SQUASH LOAD & LIVE STRAIN-COMPATIBILITY N–M INTERACTION', '軸壓承載力與實時應變協調 N–M 曲線')} — Cl. 3.8.4 (Uniform 0.9x Block)`, S.CHK_HDR, 7, 20);
-  const rNuz = addStep(L('Squash Load Nuz & Short Axial Cap', '極限軸壓 Nuz 與短柱軸壓上限'), 'N_uz', '= [fcd·(Ac−Asc) + fyd·Asc]/1000 ; N_cap = [0.4fcu(Ac−Asc)+0.75fyAsc]/1000', { f: `(D${rFcd}*(F${rH}-D${rTotBars})+F${rFy}*D${rTotBars})/1000`, v: bx.Nuz_kN, s: S.NUM1_BOLD }, 'kN', { f: `(0.4*D${rFcu}*(F${rH}-D${rTotBars})+0.75*D${rFy}*D${rTotBars})/1000`, v: bx.Ncap_kN, s: S.NUM1_BOLD }, { v: 'N_cap (kN)', s: S.TEXT_C });
+  // 1. SLENDERNESS & TABLE 3.9 Cr
+  sb.addMergedBanner(`1. ${L('SLENDERNESS & TABLE 3.9 REDUCTION COEFFICIENT Cr', '長細比與表 3.9 長柱折減係數 Cr')} — Cl. 3.3 & Table 3.9`, S.CHK_HDR, 7, 20);
+  const rLex = addStep(L('Effective Heights l_ex & l_ey', '有效高度 l_ex 與 l_ey'), 'l_ex', '= β_x · l₀_mm ; l_ey = β_y · l₀_mm', { f: `D${rBetaX}*F${rL0}`, v: sl.lex_mm, s: S.NUM0 }, 'mm', { f: `F${rBetaX}*F${rL0}`, v: sl.ley_mm, s: S.NUM0 }, { v: 'l_ey (mm)', s: S.TEXT_C });
+  const rSlend = addStep(L('Slenderness Ratios & Table 3.9 Cr', '長細比與表 3.9 折減係數 Cr'), 'λ_max', '= MAX(l_ex/h, l_ey/b) ; Cr = Table 3.9(λ_max)', { f: `MAX(D${rLex}/D${rH},F${rLex}/D${rB})`, v: sl.slendMax, s: S.NUM1_BOLD }, '—', { f: crFormula(`D${sb.nextRowNum()}`), v: sl.Cr, s: S.NUM3_BOLD }, { f: `IF(D${sb.nextRowNum()}>15,"LONG COL","SHORT COL")`, t: 'str', v: sl.isSlender ? 'LONG COL' : 'SHORT COL', s: sl.isSlender ? S.BADGE_WARN : S.BADGE_PASS });
+  const rP0 = addStep(L('Short & Reduced Permissible Axial Load', '短柱與折減容許軸力'), 'P_0', 'P_0 = [p_cc·(Ac−Asc)+p_sc·Asc]/1000 ; P_allow = Cr·P_0', { f: `(F${rPcb}*(F${rH}-D${rTotBars})+D${rPsc}*D${rTotBars})/1000`, v: bx.Nuz_kN, s: S.NUM1_BOLD }, 'kN', { f: `F${rSlend}*D${sb.nextRowNum()}`, v: bx.Ncap_kN, s: S.NUM1_BOLD }, { v: 'P_allow (kN)', s: S.TEXT_C });
 
-  const nLayerCount = isMajorX ? Math.max(2, d.nY) : Math.max(2, d.nX);
-  const nEndCount = isMajorX ? d.nX : d.nY;
-  const depthRef = isMajorX ? `D${rH}` : `D${rB}`;
-  const widthRef = isMajorX ? `D${rB}` : `D${rH}`;
-  const layers = [];
-  for (let i = 0; i < nLayerCount; i++) {
-    const frac = i / (nLayerCount - 1);
-    const isEnd = (i === 0 || i === nLayerCount - 1);
-    const cnt = isEnd ? nEndCount : 2;
+  // Build Sheet 2 with BOTH x-x and y-y Live Working-Load N-M Envelopes!
+  const makeLayers = (nL, nEnd, depthRef, Hval) => {
+    const arr = [];
     const dEdgeVal = d.cover + d.linkDia + d.barDia / 2;
-    const Hval = isMajorX ? d.h : d.b;
-    layers.push({
-      distExpr: sh1 => `${sh1}!D${rDEdge}+${frac.toFixed(6)}*(${sh1}!${depthRef}-2*${sh1}!D${rDEdge})`,
-      areaExpr: sh1 => `${cnt}*${sh1}!F${rBarDia}`,
-      distVal: +(dEdgeVal + frac * (Hval - 2 * dEdgeVal)).toFixed(1),
-      areaVal: +(cnt * Math.PI * d.barDia * d.barDia / 4).toFixed(1)
-    });
-  }
-  const nmSheet = buildNMEnvelopeSheet(sheetNames[0], [{
-    title: L(`Governing Axis (${bx.biaxialAxis}) — 25-Point Strain-Compatibility N–M Envelope`, `控制軸向 (${bx.biaxialAxis}) — 25 點應變協調 N–M 曲線計算`),
-    bRef: widthRef, hRef: depthRef,
-    bVal: isMajorX ? d.b : d.h, hVal: isMajorX ? d.h : d.b,
-    fcdRef: `D${rFcd}`, lamRef: `D${rLam}`, ecuRef: `F${rKp}`, fydRef: `F${rFy}`,
-    AscVal: rb.Asc, layers, env: bx.activeEnv
-  }], lang, S);
+    for (let i = 0; i < nL; i++) {
+      const frac = i / (nL - 1);
+      const cnt = (i === 0 || i === nL - 1) ? nEnd : 2;
+      arr.push({
+        distExpr: sh1 => `${sh1}!D${rDEdge}+${frac.toFixed(6)}*(${sh1}!${depthRef}-2*${sh1}!D${rDEdge})`,
+        areaExpr: sh1 => `${cnt}*${sh1}!F${rBarDia}`,
+        distVal: +(dEdgeVal + frac * (Hval - 2 * dEdgeVal)).toFixed(1),
+        areaVal: +(cnt * Math.PI * d.barDia * d.barDia / 4).toFixed(1)
+      });
+    }
+    return arr;
+  };
+  const nmSheet = buildWorkingNMEnvelopeSheet(sheetNames[0], [
+    {
+      title: L('Major Axis (x-x) — 25-Point Live Working-Load N–M Envelope', '強軸 (x-x) — 25 點工作荷載 N–M 曲線'),
+      bRef: `D${rB}`, hRef: `D${rH}`, bVal: d.b, hVal: d.h,
+      pccRef: `F${rPcb}`, pstRef: `F${rFy}`, pscRef: `D${rPsc}`,
+      AscVal: rb.Asc, layers: makeLayers(Math.max(2, d.nY), d.nX, `D${rH}`, d.h), env: bx.envX
+    },
+    {
+      title: L('Minor Axis (y-y) — 25-Point Live Working-Load N–M Envelope', '弱軸 (y-y) — 25 點工作荷載 N–M 曲線'),
+      bRef: `D${rH}`, hRef: `D${rB}`, bVal: d.h, hVal: d.b,
+      pccRef: `F${rPcb}`, pstRef: `F${rFy}`, pscRef: `D${rPsc}`,
+      AscVal: rb.Asc, layers: makeLayers(Math.max(2, d.nX), d.nY, `D${rB}`, d.b), env: bx.envY
+    }
+  ], lang, S);
 
-  const { rNbal, rMcap } = addNMInterpSteps(ctx, bx.biaxialAxis, sheetNames[1], nmSheet.ranges[0], `D${rN}`, d.N_kN, bx.Mcap_kNm, bx.Nbal_kN, S);
+  // 2. WORKING-LOAD BIAXIAL INTERACTION
+  sb.addMergedBanner(`2. ${L('WORKING-LOAD BIAXIAL N–M INTERACTION', '工作荷載雙向壓彎驗算')} — Cl. 3.3 & Table 3.9`, S.CHK_HDR, 7, 20);
+  const rPeq = addStep(L('Equivalent Short-Column Axial Load P_eq', '等效短柱軸力 P_eq = P / Cr'), 'P_eq', '= IF(Cr > 0.01, P / Cr, 999999)', { f: `IF(F${rSlend}>0.01,D${rN}/F${rSlend},999999)`, v: sl.Cr > 0.01 ? d.N_kN / sl.Cr : 999999, s: S.NUM1 }, 'kN');
+  const rMdes = addStep(L('Working Design Moments Mdes,x / Mdes,y', '設計工作彎矩 (含最小偏心)'), 'M_des,x', '= MAX(|M|, P·MIN(0.05·h, 20)/1000)', { f: `MAX(ABS(D${rMx}),(D${rN}*MIN(0.05*D${rH},20))/1000)`, v: sl.MdesX, s: S.NUM1_BOLD }, 'kNm', { f: `MAX(ABS(D${rMy}),(D${rN}*MIN(0.05*D${rB},20))/1000)`, v: sl.MdesY, s: S.NUM1_BOLD }, { v: 'M_des,y', s: S.TEXT_C });
+  const xInterp = addWorkingNMInterpSteps(ctx, 'Axis x-x', sheetNames[1], nmSheet.ranges[0], `D${rPeq}`, d.N_kN / Math.max(0.01, sl.Cr), `F${rSlend}`, bx.McapX_allow, S);
+  const yInterp = addWorkingNMInterpSteps(ctx, 'Axis y-y', sheetNames[1], nmSheet.ranges[1], `D${rPeq}`, d.N_kN / Math.max(0.01, sl.Cr), `F${rSlend}`, bx.McapY_allow, S);
+  const rUrNM = addStep(L('Working-Load Biaxial N–M Utilization', '雙向壓彎應力比 (SLS)'), 'UR_NM', '= MAX(P/P_allow, Mdes,x/Mallow,x + Mdes,y/Mallow,y)', { f: `IF(OR(F${rSlend}<=0.01,D${rN}>F${rP0}),IF(F${rSlend}<=0.01,9.99,D${rN}/MAX(1,F${rP0})),MAX(D${rN}/MAX(1,F${rP0}),IF(D${xInterp.rMcap}>0.1,D${rMdes}/D${xInterp.rMcap},IF(D${rMdes}>0,9.99,0))+IF(D${yInterp.rMcap}>0.1,F${rMdes}/D${yInterp.rMcap},IF(F${rMdes}>0,9.99,0))))`, v: bx.ur, s: urStyle(S, bx.ur) }, 'UR', { v: 1.0, s: S.NUM3 }, { f: `IF(D${sb.nextRowNum()}<=1,"${passWord}","${failWord}")`, t: 'str', v: bx.pass ? passWord : failWord, s: bx.pass ? S.BADGE_PASS : S.BADGE_FAIL });
 
-  // 2. SLENDERNESS & ADDITIONAL MOMENTS (Cl. 3.8.1.3 & Cl. 3.8.3)
-  sb.addMergedBanner(`2. ${L('SLENDERNESS & ADDITIONAL MOMENTS', '長細比與附加二階彎矩')} — Cl. 3.8.1.3 & Cl. 3.8.3`, S.CHK_HDR, 7, 20);
-  const rLex = addStep(L('Effective Heights l_ex & l_ey', '有效計算高度 l_ex 與 l_ey'), 'l_ex', '= β_x · l₀_mm ; l_ey = β_y · l₀_mm', { f: `D${rBetaX}*F${rL0}`, v: sl.lex_mm, s: S.NUM0 }, 'mm', { f: `F${rBetaX}*F${rL0}`, v: sl.ley_mm, s: S.NUM0 }, { v: 'l_ey (mm)', s: S.TEXT_C });
-  const rSlend = addStep(L('Slenderness Ratios l_ex/h & l_ey/b', '長細比 l_ex/h 與 l_ey/b'), 'λ_x', 'Short if ≤ λ_lim (15 braced / 10 unbraced)', { f: `D${rLex}/D${rH}`, v: sl.slendX, s: S.NUM1_BOLD }, '—', { f: `F${rLex}/D${rB}`, v: sl.slendY, s: S.NUM1_BOLD }, { f: `IF(MAX(D${sb.nextRowNum()},F${sb.nextRowNum()})>D${rShortLim},"SLENDER","SHORT")`, t: 'str', v: sl.isSlender ? 'SLENDER' : 'SHORT', s: sl.isSlender ? S.BADGE_WARN : S.BADGE_PASS });
-  const rKred = addStep(L('Slender Reduction Factor K (Cl. 3.8.3.1)', '細長折減係數 K'), 'K', '= MIN(1, MAX(0.1, (N_uz − N)/(N_uz − N_bal)))', { f: `MIN(1,MAX(0.1,(D${rNuz}-D${rN})/MAX(1,D${rNuz}-D${rNbal})))`, v: sl.Kx, s: S.NUM3 }, '—');
-  const rMadd = addStep(L('Additional Slender Moments Madd,x / y', '細長附加彎矩 Madd,x / y'), 'M_add,x', '= IF(λ>λ_lim, N·(1/2000)·(le/min(b,h))²·K·h/1000, 0)', { f: `IF(D${rSlend}>D${rShortLim},(D${rN}*(1/2000)*(D${rLex}/MIN(D${rB},D${rH}))^2*D${rKred}*D${rH})/1000,0)`, v: sl.MaddX_kNm, s: S.NUM1 }, 'kNm', { f: `IF(F${rSlend}>D${rShortLim},(D${rN}*(1/2000)*(F${rLex}/MIN(D${rB},D${rH}))^2*D${rKred}*D${rB})/1000,0)`, v: sl.MaddY_kNm, s: S.NUM1 }, { v: 'M_add,y', s: S.TEXT_C });
-  const rMmin = addStep(L('Min Eccentricity Moments (Cl. 3.8.2.4)', '最小偏心彎矩'), 'M_min,x', '= N × MIN(0.05·h, 20) / 1000', { f: `(D${rN}*MIN(0.05*D${rH},20))/1000`, v: sl.MminX_kNm, s: S.NUM1 }, 'kNm', { f: `(D${rN}*MIN(0.05*D${rB},20))/1000`, v: sl.MminY_kNm, s: S.NUM1 }, { v: 'M_min,y', s: S.TEXT_C });
-  const rMdes = addStep(L('Total Design Moments Mdes,x / Mdes,y', '總設計彎矩 Mdes,x / y'), 'M_des,x', '= MAX(|Mx| + Madd,x, Mmin,x)', { f: `MAX(ABS(D${rMx})+D${rMadd},D${rMmin})`, v: sl.MdesX, s: S.NUM1_BOLD }, 'kNm', { f: `MAX(ABS(D${rMy})+F${rMadd},F${rMmin})`, v: sl.MdesY, s: S.NUM1_BOLD }, { v: 'M_des,y', s: S.TEXT_C });
-
-  // 3. BIAXIAL INTERACTION (TABLE 3.24)
-  sb.addMergedBanner(`3. ${L('BIAXIAL BENDING INTERACTION', '雙向壓彎驗算')} — Cl. 3.8.4.5 & Table 3.24`, S.CHK_HDR, 7, 20);
-  const rNRat = addStep(L('Axial Load Ratio N / (b·h·fcu)', '軸壓比 N/(b·h·fcu)'), 'n_ratio', '= (N × 1000) / (b · h · f_cu)', { f: `(D${rN}*1000)/(F${rH}*D${rFcu})`, v: +(d.N_kN * 1000 / (d.b * d.h * d.fcu)).toFixed(3), s: S.NUM3 }, '—');
-  const rBeta = addStep(L('Biaxial Coefficient β (Table 3.24)', '雙向彎矩係數 β'), 'β', 'Piecewise Table 3.24 (0→1.00 to 0.6→0.30)', { f: `IF(D${rNRat}<=0,1,IF(D${rNRat}<=0.1,1-1.2*D${rNRat},IF(D${rNRat}<=0.2,0.88-1.1*(D${rNRat}-0.1),IF(D${rNRat}<=0.3,0.77-1.2*(D${rNRat}-0.2),IF(D${rNRat}<=0.4,0.65-1.2*(D${rNRat}-0.3),IF(D${rNRat}<=0.5,0.53-1.1*(D${rNRat}-0.4),IF(D${rNRat}<=0.6,0.42-1.2*(D${rNRat}-0.5),0.3)))))))`, v: bx.betaBiax, s: S.NUM3_BOLD }, '—');
-  const rMeq = addStep(L(`Equivalent Uniaxial Moment (${bx.biaxialAxis})`, `等效單向彎矩 (${bx.biaxialAxis})`), 'M_eq', isMajorX ? '= M_des,x + β·(h\'/b\')·M_des,y' : '= M_des,y + β·(b\'/h\')·M_des,x', { f: isMajorX ? `D${rMdes}+D${rBeta}*(F${rDEdge}/D${rBPrime})*F${rMdes}` : `F${rMdes}+D${rBeta}*(D${rBPrime}/F${rDEdge})*D${rMdes}`, v: bx.Meq_kNm, s: S.NUM1_BOLD }, 'kNm', { f: `D${rMcap}`, v: bx.Mcap_kNm, s: S.NUM1_BOLD }, { v: 'M_cap(N)', s: S.TEXT_C });
-  const rUrNM = addStep(L('N–M Biaxial Utilization Ratio', '壓彎相關應力比'), 'UR_NM', '= M_eq / M_cap(N) (and N ≤ N_uz)', { f: `IF(D${rN}>D${rNuz},9.99,MAX(IF(AND(D${rN}/MAX(1,F${rNuz})>1,D${rMeq}<=D${rMmin}),D${rN}/MAX(1,F${rNuz}),0),IF(D${rMcap}>0.1,D${rMeq}/D${rMcap},IF(D${rMeq}>0,9.99,D${rN}/MAX(1,F${rNuz})))))`, v: bx.ur, s: urStyle(S, bx.ur) }, 'UR', { v: 1.0, s: S.NUM3 }, { f: `IF(D${sb.nextRowNum()}<=1,"${passWord}","${failWord}")`, t: 'str', v: bx.pass ? passWord : failWord, s: bx.pass ? S.BADGE_PASS : S.BADGE_FAIL });
-
-  // 4. COLUMN SHEAR & HK 1987 CL. 3.12 DETAILING (0.8% - 6.0%, vmax <= 5.0 MPa)
-  sb.addMergedBanner(`4. ${L('COLUMN SHEAR & HK 1987 DETAILING', '柱抗剪與香港 1987 Cl. 3.12 構造檢核')} — Cl. 3.8.4.6 & Cl. 3.12.5`, S.CHK_HDR, 7, 20);
-  const rVcol = addStep(L('Column Shear Stress v & vmax', '柱設計剪應力 v'), 'v', '= (|Vx| × 1000) / (b · h\') ≤ MIN(0.8·√fcu, 5.0)', { f: `(ABS(D${rVx})*1000)/(D${rB}*F${rDEdge})`, v: sh.v, s: S.NUM2_BOLD }, 'N/mm²', { f: `MIN(0.8*SQRT(D${rFcu}),5)`, v: sh.vMax, s: S.NUM2 }, { v: 'v_max', s: S.TEXT_C });
-  const { rVc } = addVcSteps('Col', `D${rTotBars}/2`, `D${rB}`, `F${rDEdge}`, rFcu, { rhoPct: Math.max(0.15, Math.min(3, 50 * rb.Asc / (d.b * g.hPrime))), depthFactor: Math.max(1.0, Math.pow(400 / Math.max(50, g.hPrime), 0.25)), fcuFactor: Math.pow(Math.min(40, Math.max(20, d.fcu)) / 25, 1 / 3), vc: sh.vcBase }, true);
-  const rVcPr = addStep(L('Axial-Enhanced Shear Strength vc\'', '軸壓增強混凝土抗剪強度'), 'v_c\'', '= vc + MIN(vmax−vc, MAX(0, 0.6·(N/Ac)·MIN(1, Vx·h/Mdes,x)))', { f: `D${rVc}+MAX(0,MIN(F${rVcol}-D${rVc},0.6*((D${rN}*1000)/F${rH})*IF(D${rMdes}>1,MIN(1,(ABS(D${rVx})*(D${rH}/1000))/D${rMdes}),0)))`, v: sh.vcPrime, s: S.NUM3_BOLD }, 'N/mm²');
-  const rColLinks = addStep(L('Column Shear Links Req vs Prov', '柱抗剪箍筋所需與實配'), 'Asv/sv', 'Req = IF(v>vc\'+0.4, b·(v−vc\')/fyvd, 0)', { f: `IF(D${rVcol}>D${rVcPr}+0.4,(D${rB}*(D${rVcol}-D${rVcPr}))/F${rFyv},0)`, v: sh.AsvSvReq, s: S.NUM3 }, 'mm²/mm', { f: `(2*PI()*D${rLinkDia}^2/4)/MAX(1,F${rLinkDia})`, v: sh.AsvSvProv, s: S.NUM3 }, { v: 'Prov 2L', s: S.TEXT_C });
-  const rUrShear = addStep(L('Column Shear Utilization Ratio', '柱抗剪應力比'), 'UR_V', '= MAX(v/vmax, link/vc\' check)', { f: `MAX(D${rVcol}/F${rVcol},IF(D${rColLinks}>0,D${rColLinks}/MAX(0.01,F${rColLinks}),D${rVcol}/MAX(0.1,D${rVcPr}+0.4)))`, v: sh.ur, s: urStyle(S, sh.ur) }, 'UR', { v: 1.0, s: S.NUM3 }, { f: `IF(D${sb.nextRowNum()}<=1,"${passWord}","${failWord}")`, t: 'str', v: sh.pass ? passWord : failWord, s: sh.pass ? S.BADGE_PASS : S.BADGE_FAIL });
-  const rMaxLSp = addStep(L('HK 1987 Link Limits (Cl. 3.12.7)', '香港柱箍筋限值'), 's_v,max', 'Ø_link ≥ MAX(6, Ø/4) ; sv ≤ MIN(12Ø, b, h, 300)', { f: `MIN(12*D${rBarDia},D${rB},D${rH},300)`, v: dt.maxLinkSp, s: S.NUM0 }, 'mm', { f: `MAX(6,ROUND(D${rBarDia}/4+0.49,0))`, v: dt.minLinkDia, s: S.NUM0 }, { v: 'Min Ø (mm)', s: S.TEXT_C });
+  // 3. COLUMN WORKING SHEAR & DETAILING
+  sb.addMergedBanner(`3. ${L('COLUMN WORKING SHEAR & DETAILING', '柱工作抗剪與構造檢核')} — Table 3.1 (pv, 4·pv) & 0.8%–6.0%`, S.CHK_HDR, 7, 20);
+  const rVcol = addStep(L('Working Shear Stress v vs pv & 4·pv', '柱工作剪應力 v'), 'v', '= (|Vx|×1000) / (b · 0.85·h\') ≤ 4·p_v', { f: `(ABS(D${rVx})*1000)/(D${rB}*0.85*F${rDEdge})`, v: sh.v, s: S.NUM2_BOLD }, 'N/mm²', { f: `D${rPv}`, v: sh.pv, s: S.NUM3 }, { v: 'p_v (MPa)', s: S.TEXT_C });
+  const rColLinks = addStep(L('Column Shear Links Req vs Prov', '柱抗剪箍筋所需與實配'), 'Asv/sv', 'Req = IF(v>pv, Vx·1000/(p_sv·0.85·h\'), 0)', { f: `IF(D${rVcol}>D${rPv},(ABS(D${rVx})*1000)/(F${rFyv}*0.85*F${rDEdge}),0)`, v: sh.AsvSvReq, s: S.NUM3 }, 'mm²/mm', { f: `(2*PI()*D${rLinkDia}^2/4)/MAX(1,F${rLinkDia})`, v: sh.AsvSvProv, s: S.NUM3 }, { v: 'Prov 2L', s: S.TEXT_C });
+  const rUrShear = addStep(L('Column Shear Utilization Ratio', '柱抗剪應力比'), 'UR_V', '= MAX(v/(4·pv), IF(req>0, req/prov, v/pv))', { f: `MAX(D${rVcol}/F${rPba},IF(D${rColLinks}>0,D${rColLinks}/MAX(0.01,F${rColLinks}),D${rVcol}/D${rPv}))`, v: sh.ur, s: urStyle(S, sh.ur) }, 'UR', { v: 1.0, s: S.NUM3 }, { f: `IF(D${sb.nextRowNum()}<=1,"${passWord}","${failWord}")`, t: 'str', v: sh.pass ? passWord : failWord, s: sh.pass ? S.BADGE_PASS : S.BADGE_FAIL });
+  const rMaxLSp = addStep(L('Column Link & Slenderness Limits', '柱箍筋與長細比限值'), 's_v,max', 'Ø_link ≥ MAX(6, Ø/4) ; sv ≤ MIN(12Ø, b, h, 300)', { f: `MIN(12*D${rBarDia},D${rB},D${rH},300)`, v: dt.maxLinkSp, s: S.NUM0 }, 'mm', { f: `MAX(6,ROUND(D${rBarDia}/4+0.49,0))`, v: dt.minLinkDia, s: S.NUM0 }, { v: 'Min Ø (mm)', s: S.TEXT_C });
   const urColDetCached = dt.pass ? +Math.min(0.95, rb.rhoPct / 6).toFixed(3) : 1.05;
-  const rUrDet = addStep(L('HK 1987 Detailing & Slenderness UR', '構造與長細比應力比'), 'UR_det', '0.8% ≤ ρ ≤ 6.0%, Ø_link, sv, λ ≤ 60', { f: `IF(AND(F${rTotBars}>=0.8,F${rTotBars}<=6,D${rLinkDia}>=F${rMaxLSp},F${rLinkDia}<=D${rMaxLSp},MAX(D${rSlend},F${rSlend})<=60),MIN(0.95,F${rTotBars}/6),1.05)`, v: urColDetCached, s: dt.pass ? S.UR_PASS : S.UR_FAIL }, 'UR', { v: 1.0, s: S.NUM3 }, { f: `IF(D${sb.nextRowNum()}<=1,"${passWord}","${failWord}")`, t: 'str', v: dt.pass ? passWord : failWord, s: dt.pass ? S.BADGE_PASS : S.BADGE_FAIL });
+  const rUrDet = addStep(L('Detailing & Slenderness UR', '構造與長細比應力比'), 'UR_det', '0.8% ≤ ρ ≤ 6.0%, Ø_link, sv, λ < 57', { f: `IF(AND(F${rTotBars}>=0.8,F${rTotBars}<=6,D${rLinkDia}>=F${rMaxLSp},F${rLinkDia}<=D${rMaxLSp},D${rSlend}<57),MIN(0.95,F${rTotBars}/6),1.05)`, v: urColDetCached, s: dt.pass ? S.UR_PASS : S.UR_FAIL }, 'UR', { v: 1.0, s: S.NUM3 }, { f: `IF(D${sb.nextRowNum()}<=1,"${passWord}","${failWord}")`, t: 'str', v: dt.pass ? passWord : failWord, s: dt.pass ? S.BADGE_PASS : S.BADGE_FAIL });
 
   finalizeSummary([
-    { name: L(`N–M Biaxial (${bx.biaxialAxis})`, `雙向壓彎 (${bx.biaxialAxis})`), sym: 'UR_NM', clause: 'Cl. 3.8.4.5 / Tbl 3.24', ref: `D${rUrNM}`, val: bx.ur, pass: bx.pass },
-    { name: L('Column Shear', '柱抗剪'), sym: 'UR_V', clause: 'Cl. 3.8.4.6 / Tbl 3.9', ref: `D${rUrShear}`, val: sh.ur, pass: sh.pass },
-    { name: L('HK 1987 Detailing & Slenderness', '香港 1987 Cl. 3.12 構造'), sym: 'UR_det', clause: 'Cl. 3.12.5 (0.8%–6.0%)', ref: `D${rUrDet}`, val: urColDetCached, pass: dt.pass }
+    { name: L('Working-Load Biaxial N–M (SLS)', '工作荷載雙向壓彎 (SLS)'), sym: 'UR_NM', clause: 'Cl. 3.3 / Tbl 3.9', ref: `D${rUrNM}`, val: bx.ur, pass: bx.pass },
+    { name: L('Column Working Shear', '柱工作抗剪'), sym: 'UR_V', clause: 'Table 3.1', ref: `D${rUrShear}`, val: sh.ur, pass: sh.pass },
+    { name: L('Column Detailing (0.8%–6.0%)', '柱配筋與構造'), sym: 'UR_det', clause: 'Detailing / Tbl 3.9', ref: `D${rUrDet}`, val: urColDetCached, pass: dt.pass }
   ], res.summary.pass, res.summary.maxUR, res.summary.governingCheck);
 
   return { sheetNames, sheetsXml: [sb.toXml('portrait', true), nmSheet.xml] };
 }
 
-// ==================== MODULE 4: RC WALL (CL. 3.9.3 + LIVE IN-PLANE & OUT-OF-PLANE N-M SHEET) ====================
+// ==================== MODULE 4: RC WALL (SLS + TABLE 3.9 Cr + LIVE N-M SHEET) ====================
 function buildWallWorkbook(d, res, lang, S) {
-  const sheetNames = lang === 'zh' ? ['剪力牆設計計算書', 'N-M 相關曲線'] : ['Wall Calc Sheet', 'N-M Envelope'];
-  const ctx = createSheetContext(lang, S, 'RC STRUCTURAL WALL (Cl. 3.9.3 & Table 3.27)', '鋼筋混凝土剪力牆 (Cl. 3.9.3 & 表 3.27)', d.ref);
-  const { sb, L, passWord, failWord, addStep, addSectionHeader, addStressBlockSteps, addVcSteps, finalizeSummary } = ctx;
-  const g = res.geometry, rb = res.rebar, sl = res.slenderness, ip = res.inPlane, op = res.outOfPlane, sh = res.shear, dt = res.detailing;
+  const sheetNames = lang === 'zh' ? ['剪力牆設計計算書(SLS)', 'N-M 相關曲線'] : ['Wall Calc (SLS)', 'N-M Envelope'];
+  const ctx = createSheetContext(lang, S, 'RC STRUCTURAL WALL (SLS Working Stress & Table 3.9 Cr)', '鋼筋混凝土剪力牆 (SLS 容許應力與表 3.9 Cr)', d.ref);
+  const { sb, L, passWord, failWord, addStep, addSectionHeader, addTable31Steps, crFormula, finalizeSummary } = ctx;
+  const g = res.geometry, m = res.material, rb = res.rebar, sl = res.slenderness, ip = res.inPlane, op = res.outOfPlane, sh = res.shear, dt = res.detailing;
 
-  addSectionHeader('SECTION A. DESIGN INPUTS (BLUE CELLS = EDITABLE INPUTS)', 'A. 設計輸入參數 (藍色底格為可編輯輸入)');
-  const rFcu = addStep(L('Concrete Cube Strength', '混凝土立方體強度'), 'f_cu', 'Concrete grade (C20–C60)', { v: d.fcu, s: S.INP_0 }, 'N/mm²');
-  const rFy = addStep(L('Rebar Yield Strength', '鋼筋屈服強度'), 'f_y', '460 (T) / 250 (R) ; f_yd = 0.87 × f_y', { v: d.fy, s: S.INP_0 }, 'N/mm²', { f: `0.87*D${sb.nextRowNum()}`, v: 0.87 * d.fy, s: S.NUM1 }, { v: 'f_yd', s: S.TEXT_C });
+  addSectionHeader('SECTION A. DESIGN INPUTS — UNFACTORED WORKING LOADS (SLS)', 'A. 設計輸入參數 — 正常使用荷載 (SLS)');
+  const rFcu = addStep(L('Concrete Grade (Table 3.1)', '混凝土等級 (表 3.1)'), 'f_cu', 'Grades C20–C45', { v: d.fcu, s: S.INP_0 }, 'N/mm²');
+  const rWind = addStep(L('Wind Stress Factor (Cl. 3.1.6)', '風載係數 (Cl. 3.1.6)'), 'k_wind', '1.00 Gravity / 1.25 Wind', { v: d.windCase ? 1.25 : 1.0, s: S.INP_2 }, '—');
+  const rFy = addStep(L('Steel Grade (Table 3.2)', '鋼筋等級 (表 3.2)'), 'f_y', '460 (pst=230, psc=175) / 250 (140, 135)', { v: d.fy, s: S.INP_0 }, 'N/mm²', { f: `MIN(250,D${rWind}*IF(D${sb.nextRowNum()}<=300,140,230))`, v: m.pst, s: S.NUM1_BOLD }, { v: 'p_st', s: S.TEXT_C });
   const rCov = addStep(L('Nominal Cover', '保護層厚度'), 'c', 'Nominal cover', { v: d.cover, s: S.INP_0 }, 'mm');
   const rHw = addStep(L('Wall Thickness hw', '牆厚 hw'), 'h_w', 'Thickness', { v: d.hw, s: S.INP_0 }, 'mm');
   const rLw = addStep(L('Wall Length Lw', '牆長 Lw'), 'L_w', 'Ac = hw × Lw', { v: d.Lw, s: S.INP_0 }, 'mm', { f: `D${rHw}*D${sb.nextRowNum()}`, v: g.Ac, s: S.NUM0 }, { v: 'Ac (mm²)', s: S.TEXT_C });
   const rL0 = addStep(L('Clear Height l₀', '牆淨高 l₀'), 'l₀', 'l₀_mm = l₀ × 1000', { v: d.l0_m, s: S.INP_2 }, 'm', { f: `D${sb.nextRowNum()}*1000`, v: d.l0_m * 1000, s: S.NUM0 }, { v: 'mm', s: S.TEXT_C });
-  const rBeta = addStep(L('Effective Height Factor β', '有效高度係數 β'), 'β', `Bracing: ${d.bracing}`, { v: d.beta, s: S.INP_2 }, '—', { v: sl.stockyLimit, s: S.INP_0 }, { v: 'Stocky lim', s: S.TEXT_C });
-  const rMaxSl = addStep(L('Max Wall Slenderness Limit', '牆體最大長細比限值'), 'λ_max', '40 (Braced) / 30 (Unbraced)', { v: sl.maxSlendLimit, s: S.INP_0 }, '—');
-  const rN = addStep(L('Total Axial Compression N', '總軸向壓力 N'), 'N', 'n_w = N / (Lw / 1000)', { v: d.N_kN, s: S.INP_1 }, 'kN', { f: `D${sb.nextRowNum()}/(D${rLw}/1000)`, v: op.Nw_kN_m, s: S.NUM1 }, { v: 'n_w (kN/m)', s: S.TEXT_C });
-  const rMin = addStep(L('In-Plane Moment Min', '平面內彎矩 Min'), 'M_in', 'In-plane flexure', { v: d.Min_kNm, s: S.INP_1 }, 'kNm');
-  const rMout = addStep(L('Out-of-Plane Moment Mout', '平面外彎矩 Mout'), 'M_out', 'Per meter wall run', { v: d.Mout_kNm_m, s: S.INP_1 }, 'kNm/m');
-  const rV = addStep(L('In-Plane Horizontal Shear V', '平面內水平剪力 V'), 'V', 'Horizontal shear', { v: d.V_kN, s: S.INP_1 }, 'kN');
+  const rBeta = addStep(L('Effective Height Factor β', '有效高度係數 β'), 'β', `Bracing: ${d.bracing}`, { v: d.beta, s: S.INP_2 }, '—', { v: sl.maxSlendLimit, s: S.INP_0 }, { v: 'λ_max', s: S.TEXT_C });
+  const rN = addStep(L('Working Axial Compression P (SLS)', '總工作軸壓力 P (SLS)'), 'P', 'n_w = P / (Lw / 1000)', { v: d.N_kN, s: S.INP_1 }, 'kN', { f: `D${sb.nextRowNum()}/(D${rLw}/1000)`, v: op.Nw_kN_m, s: S.NUM1 }, { v: 'n_w (kN/m)', s: S.TEXT_C });
+  const rMin = addStep(L('Working In-Plane Moment Min (SLS)', '平面內工作彎矩 Min (SLS)'), 'M_in', 'Unfactored in-plane moment', { v: d.Min_kNm, s: S.INP_1 }, 'kNm');
+  const rMout = addStep(L('Working Out-of-Plane Mout (SLS)', '平面外工作彎矩 Mout (SLS)'), 'M_out', 'Per meter wall run', { v: d.Mout_kNm_m, s: S.INP_1 }, 'kNm/m');
+  const rV = addStep(L('Working Horizontal Shear V (SLS)', '平面內工作剪力 V (SLS)'), 'V', 'Unfactored horizontal shear', { v: d.V_kN, s: S.INP_1 }, 'kN');
   const rVDia = addStep(L('Vertical Bar Ø & Spacing (2L)', '雙層豎筋直徑與間距'), 'Ø_v', '2 faces vertical steel', { v: d.vertDia, s: S.INP_0 }, 'mm', { v: d.vertSpacing, s: S.INP_0 }, { v: 's_v (Input)', s: S.TEXT_C });
   const rHDia = addStep(L('Horizontal Bar Ø & Spacing (2L)', '雙層水平筋直徑與間距'), 'Ø_h', '2 faces horizontal steel', { v: d.horizDia, s: S.INP_0 }, 'mm', { v: d.horizSpacing, s: S.INP_0 }, { v: 's_h (Input)', s: S.TEXT_C });
 
   sb.addBlankRow(8);
   addSectionHeader('SECTION B. STEP-BY-STEP CALCULATIONS (100% LIVE EXCEL FORMULAS)', 'B. 逐條詳細規範計算步驟 (100% Excel 實時公式)');
 
-  const { rFcd, rLam, rKp } = addStressBlockSteps(rFcu, d.fcu);
-  const rStripW = addStep(L('Unit Strip Width (Out-of-Plane)', '平面外計算單位寬度'), 'b_unit', '1000 mm unit run', { v: 1000, s: S.INP_0 }, 'mm');
-  const rDVert = addStep(L('Vertical Bar Edge Distance', '豎筋中心至表面距離'), 'd_v', '= c + Ø_h + Ø_v/2', { f: `D${rCov}+D${rHDia}+D${rVDia}/2`, v: d.cover + d.horizDia + d.vertDia / 2, s: S.NUM1 }, 'mm');
+  const { rPcb, rPv, rPba } = addTable31Steps(rFcu, rWind, m);
+  const rPsc = addStep(L('Permissible Steel Compression & Shear', '鋼筋受壓與抗剪容許應力'), 'p_sc', 'Table 3.2 × k_wind (cap 250)', { f: `MIN(250,D${rWind}*IF(D${rFy}<=300,135,175))`, v: m.psc, s: S.NUM1 }, 'N/mm²', { f: `MIN(250,D${rWind}*IF(D${rFy}<=300,140,175))`, v: m.psv, s: S.NUM1 }, { v: 'p_sv', s: S.TEXT_C });
+  const rStripW = addStep(L('Unit Strip Width (Out-of-Plane)', '平面外單位寬度'), 'b_unit', '1000 mm strip', { v: 1000, s: S.INP_0 }, 'mm');
+  const rDVert = addStep(L('Vertical Bar Edge Distance', '豎筋中心邊距'), 'd_v', '= c + Ø_h + Ø_v/2', { f: `D${rCov}+D${rHDia}+D${rVDia}/2`, v: d.cover + d.horizDia + d.vertDia / 2, s: S.NUM1 }, 'mm');
   const rAscM = addStep(L('Vertical & Horizontal Steel per Meter', '每米豎向與水平鋼筋面積'), 'Asc/m', '= 2·(πØ²/4)·(1000/s)', { f: `2*(PI()*D${rVDia}^2/4)*(1000/MAX(50,F${rVDia}))`, v: rb.AscPerM, s: S.NUM0_BOLD }, 'mm²/m', { f: `2*(PI()*D${rHDia}^2/4)*(1000/MAX(50,F${rHDia}))`, v: rb.AshPerM, s: S.NUM0_BOLD }, { v: 'Ash/m', s: S.TEXT_C });
-  const rRhoVH = addStep(L('Vertical & Horizontal Steel Ratios', '豎向與水平配筋率'), 'ρ_v', '= 100·Asc/m / (hw·1000) (Tbl 3.27)', { f: `(100*D${rAscM})/(D${rHw}*1000)`, v: rb.rhoVertPct, s: S.NUM2_BOLD }, '%', { f: `(100*F${rAscM})/(D${rHw}*1000)`, v: rb.rhoHorizPct, s: S.NUM2_BOLD }, { v: 'ρ_h (%)', s: S.TEXT_C });
+  const rRhoVH = addStep(L('Vertical & Horizontal Steel Ratios', '豎向與水平配筋率'), 'ρ_v', '= 100·Asc/m / (hw·1000)', { f: `(100*D${rAscM})/(D${rHw}*1000)`, v: rb.rhoVertPct, s: S.NUM2_BOLD }, '%', { f: `(100*F${rAscM})/(D${rHw}*1000)`, v: rb.rhoHorizPct, s: S.NUM2_BOLD }, { v: 'ρ_h (%)', s: S.TEXT_C });
   const rAscTot = addStep(L('Total Wall Vertical Steel Asc,tot', '全牆總豎向鋼筋面積'), 'Asc,tot', `= 2 × ${g.nStations} stations × π·Ø_v²/4`, { f: `2*${g.nStations}*(PI()*D${rVDia}^2/4)`, v: rb.AscTotal, s: S.NUM0_BOLD }, 'mm²');
 
   const dEdgeVal = d.cover + d.horizDia + d.vertDia / 2;
@@ -1015,125 +978,116 @@ function buildWallWorkbook(d, res, lang, S) {
       areaVal: +(2 * aBarV).toFixed(1)
     });
   }
-  const nmSheet = buildNMEnvelopeSheet(sheetNames[0], [
+  const nmSheet = buildWorkingNMEnvelopeSheet(sheetNames[0], [
     {
-      title: L('Out-of-Plane 1m Strip — 25-Point Live N–M Envelope', '平面外 1m 板帶 — 25 點應變協調 N–M 曲線'),
+      title: L('Out-of-Plane 1m Strip — 25-Point Live Working-Load N–M Envelope', '平面外 1m 板帶 — 25 點工作荷載 N–M 曲線'),
       bRef: `D${rStripW}`, hRef: `D${rHw}`, bVal: 1000, hVal: d.hw,
-      fcdRef: `D${rFcd}`, lamRef: `D${rLam}`, ecuRef: `F${rKp}`, fydRef: `F${rFy}`,
-      AscVal: rb.AscPerM, layers: outLayers, env: { points: [{ N: -0.87 * d.fy * rb.AscPerM / 1000 }], Nuz_kN: (0.67 * d.fcu / 1.5 * (1000 * d.hw - rb.AscPerM) + 0.87 * d.fy * rb.AscPerM) / 1000 }
+      pccRef: `F${rPcb}`, pstRef: `F${rFy}`, pscRef: `D${rPsc}`,
+      AscVal: rb.AscPerM, layers: outLayers, env: { points: [{ N: -m.pst * rb.AscPerM / 1000 }], Nuz_kN: (m.pcc * (1000 * d.hw - rb.AscPerM) + m.psc * rb.AscPerM) / 1000 }
     },
     {
-      title: L(`In-Plane Full Wall (${g.nStations} Bar Stations) — 25-Point Live N–M Envelope`, `平面內全牆 (${g.nStations} 組鋼筋) — 25 點應變協調 N–M 曲線`),
+      title: L(`In-Plane Full Wall (${g.nStations} Stations) — 25-Point Live Working-Load N–M`, `平面內全牆 (${g.nStations} 組鋼筋) — 25 點工作荷載 N–M 曲線`),
       bRef: `D${rHw}`, hRef: `D${rLw}`, bVal: d.hw, hVal: d.Lw,
-      fcdRef: `D${rFcd}`, lamRef: `D${rLam}`, ecuRef: `F${rKp}`, fydRef: `F${rFy}`,
+      pccRef: `F${rPcb}`, pstRef: `F${rFy}`, pscRef: `D${rPsc}`,
       AscVal: rb.AscTotal, layers: inLayers, env: ip.envIn
     }
   ], lang, S);
 
   // 1. OUT-OF-PLANE
-  sb.addMergedBanner(`1. ${L('SLENDERNESS & OUT-OF-PLANE BENDING', '牆體長細比與平面外壓彎')} — Cl. 3.9.3`, S.CHK_HDR, 7, 20);
-  const rLe = addStep(L('Effective Height le & Slenderness le/hw', '有效高度與長細比'), 'l_e', '= β · l₀_mm ; λ = l_e / hw', { f: `D${rBeta}*F${rL0}`, v: sl.le_mm, s: S.NUM0 }, 'mm', { f: `D${sb.nextRowNum()}/D${rHw}`, v: sl.slenderness, s: S.NUM1_BOLD }, { f: `IF(F${sb.nextRowNum()}>F${rBeta},"SLENDER","STOCKY")`, t: 'str', v: sl.isSlender ? 'SLENDER' : 'STOCKY', s: sl.isSlender ? S.BADGE_WARN : S.BADGE_PASS });
-  const rNuzOut = addStep(L('Out-of-Plane Squash Load (1m Strip)', '平面外每米極限軸壓'), 'N_uz,o', '= [fcd·(1000·hw − Asc/m) + fyd·Asc/m] / 1000', { f: `(D${rFcd}*(1000*D${rHw}-D${rAscM})+F${rFy}*D${rAscM})/1000`, v: 0, s: S.NUM1 }, 'kN/m');
-  const outInterp = addNMInterpSteps(ctx, 'Out-of-Plane', sheetNames[1], nmSheet.ranges[0], `F${rN}`, op.Nw_kN_m, op.McapOut_kNm_m, 0, S);
-  const rKout = addStep(L('Out-of-Plane Slender Factor K & Madd', '平面外細長折減係數與附加彎矩'), 'M_add,o', '= IF(λ>lim, n_w·(le/hw)²·K·hw/2000000, 0)', { f: `IF(F${rLe}>F${rBeta},(F${rN}*((D${rLe}/D${rHw})^2)*MIN(1,MAX(0.1,(D${rNuzOut}-F${rN})/MAX(1,D${rNuzOut}-D${outInterp.rNbal})))*D${rHw})/2000000,0)`, v: op.MaddOut_kNm_m, s: S.NUM1 }, 'kNm/m', { f: `(F${rN}*MAX(0.05*D${rHw},20))/1000`, v: op.MminOut_kNm_m, s: S.NUM1 }, { v: 'M_min,o', s: S.TEXT_C });
-  const rMdesOut = addStep(L('Design Out-of-Plane Moment', '平面外設計彎矩'), 'M_des,o', '= MAX(|M_out| + M_add,o, M_min,o)', { f: `MAX(ABS(D${rMout})+D${rKout},F${rKout})`, v: op.MdesOut_kNm_m, s: S.NUM1_BOLD }, 'kNm/m', { f: `D${outInterp.rMcap}`, v: op.McapOut_kNm_m, s: S.NUM1_BOLD }, { v: 'M_cap,o', s: S.TEXT_C });
-  const rUrOut = addStep(L('Out-of-Plane Utilization Ratio', '平面外壓彎應力比'), 'UR_out', '= M_des,o / M_cap,o', { f: `IF(F${rN}>D${rNuzOut},9.99,IF(D${outInterp.rMcap}>0.1,D${rMdesOut}/D${outInterp.rMcap},9.99))`, v: op.ur, s: urStyle(S, op.ur) }, 'UR', { v: 1.0, s: S.NUM3 }, { f: `IF(D${sb.nextRowNum()}<=1,"${passWord}","${failWord}")`, t: 'str', v: op.pass ? passWord : failWord, s: op.pass ? S.BADGE_PASS : S.BADGE_FAIL });
+  sb.addMergedBanner(`1. ${L('SLENDERNESS (TABLE 3.9 Cr) & OUT-OF-PLANE N–M', '長細比 (表 3.9 Cr) 與平面外壓彎')} — Cl. 3.4 & Table 3.9`, S.CHK_HDR, 7, 20);
+  const rLe = addStep(L('Effective Height le, λ & Table 3.9 Cr', '有效高度、長細比與表 3.9 Cr'), 'λ', '= (β·l₀_mm) / hw ; Cr = Table 3.9(λ)', { f: `(D${rBeta}*F${rL0})/D${rHw}`, v: sl.slenderness, s: S.NUM1_BOLD }, '—', { f: crFormula(`D${sb.nextRowNum()}`), v: sl.Cr, s: S.NUM3_BOLD }, { f: `IF(D${sb.nextRowNum()}>15,"SLENDER","STOCKY")`, t: 'str', v: sl.isSlender ? 'SLENDER' : 'STOCKY', s: sl.isSlender ? S.BADGE_WARN : S.BADGE_PASS });
+  const rNwAll = addStep(L('Out-of-Plane Allowable Axial (1m × Cr)', '平面外每米容許軸力 (× Cr)'), 'nw_all', '= C_r · [p_cc·(1000·hw − Asc/m) + p_sc·Asc/m]/1000', { f: `F${rLe}*(F${rPcb}*(1000*D${rHw}-D${rAscM})+D${rPsc}*D${rAscM})/1000`, v: op.nwSimpleCap_kN_m, s: S.NUM1_BOLD }, 'kN/m', { f: `IF(F${rLe}>0.01,F${rN}/F${rLe},999999)`, v: sl.Cr > 0.01 ? op.Nw_kN_m / sl.Cr : 999999, s: S.NUM1 }, { v: 'nw_eq (kN/m)', s: S.TEXT_C });
+  const outInterp = addWorkingNMInterpSteps(ctx, 'Out-of-Plane', sheetNames[1], nmSheet.ranges[0], `F${rNwAll}`, op.Nw_kN_m / Math.max(0.01, sl.Cr), `F${rLe}`, op.McapOut_kNm_m, S);
+  const rMdesOut = addStep(L('Design Working Out-of-Plane Moment', '平面外設計工作彎矩'), 'M_des,o', '= MAX(|M_out|, n_w·MAX(0.05·hw, 20)/1000)', { f: `MAX(ABS(D${rMout}),(F${rN}*MAX(0.05*D${rHw},20))/1000)`, v: op.MdesOut_kNm_m, s: S.NUM1_BOLD }, 'kNm/m', { f: `D${outInterp.rMcap}`, v: op.McapOut_kNm_m, s: S.NUM1_BOLD }, { v: 'M_allow,o', s: S.TEXT_C });
+  const rUrOut = addStep(L('Out-of-Plane Utilization Ratio', '平面外壓彎應力比'), 'UR_out', '= MAX(nw/nw_all, M_des,o/M_allow,o)', { f: `IF(OR(F${rLe}<=0.01,F${rN}>D${rNwAll}),IF(F${rLe}<=0.01,9.99,F${rN}/MAX(1,D${rNwAll})),MAX(F${rN}/MAX(1,D${rNwAll}),IF(D${outInterp.rMcap}>0.1,D${rMdesOut}/D${outInterp.rMcap},9.99)))`, v: op.ur, s: urStyle(S, op.ur) }, 'UR', { v: 1.0, s: S.NUM3 }, { f: `IF(D${sb.nextRowNum()}<=1,"${passWord}","${failWord}")`, t: 'str', v: op.pass ? passWord : failWord, s: op.pass ? S.BADGE_PASS : S.BADGE_FAIL });
 
   // 2. IN-PLANE N-M
-  sb.addMergedBanner(`2. ${L('IN-PLANE AXIAL & BENDING INTERACTION', '平面內壓彎相關驗算')} — Cl. 3.9.3`, S.CHK_HDR, 7, 20);
-  const rNuzIn = addStep(L('In-Plane Squash Load & Short Cap', '平面內極限軸壓'), 'N_uz,in', '= [fcd·(Ac − Asc,tot) + fyd·Asc,tot] / 1000', { f: `(D${rFcd}*(F${rLw}-D${rAscTot})+F${rFy}*D${rAscTot})/1000`, v: ip.Nuz_kN, s: S.NUM1_BOLD }, 'kN', { f: `(0.4*D${rFcu}*(F${rLw}-D${rAscTot})+0.75*D${rFy}*D${rAscTot})/1000`, v: ip.Ncap_kN, s: S.NUM1 }, { v: 'N_cap', s: S.TEXT_C });
-  const inInterp = addNMInterpSteps(ctx, 'In-Plane', sheetNames[1], nmSheet.ranges[1], `D${rN}`, d.N_kN, ip.McapIn_kNm, 0, S);
-  const rUrIn = addStep(L('In-Plane N–M Utilization Ratio', '平面內壓彎應力比'), 'UR_in', '= |M_in| / M_cap,in(N)', { f: `IF(D${rN}>D${rNuzIn},9.99,IF(D${inInterp.rMcap}>0.1,ABS(D${rMin})/D${inInterp.rMcap},IF(ABS(D${rMin})>0,9.99,D${rN}/F${rNuzIn})))`, v: ip.ur, s: urStyle(S, ip.ur) }, 'UR', { v: 1.0, s: S.NUM3 }, { f: `IF(D${sb.nextRowNum()}<=1,"${passWord}","${failWord}")`, t: 'str', v: ip.pass ? passWord : failWord, s: ip.pass ? S.BADGE_PASS : S.BADGE_FAIL });
+  sb.addMergedBanner(`2. ${L('IN-PLANE WORKING-LOAD N–M INTERACTION', '平面內工作荷載壓彎相關')} — Cl. 3.4`, S.CHK_HDR, 7, 20);
+  const rOne = addStep(L('In-Plane Permissible Axial P₀ & Cr=1', '平面內軸壓容許承載力 P₀'), 'P₀,in', '= [p_cc·(Ac − Asc,tot) + p_sc·Asc,tot] / 1000', { f: `(F${rPcb}*(F${rLw}-D${rAscTot})+D${rPsc}*D${rAscTot})/1000`, v: ip.Nuz_kN, s: S.NUM1_BOLD }, 'kN', { f: `IF(D${rFcu}>0,1,1)`, v: 1.0, s: S.NUM1 }, { v: 'In-plane Cr=1', s: S.TEXT_C });
+  const inInterp = addWorkingNMInterpSteps(ctx, 'In-Plane', sheetNames[1], nmSheet.ranges[1], `D${rN}`, d.N_kN, `F${rOne}`, ip.McapIn_kNm, S);
+  const rUrIn = addStep(L('In-Plane N–M Utilization Ratio', '平面內壓彎應力比'), 'UR_in', '= |M_in| / M_allow,in(P)', { f: `IF(D${rN}>D${rOne},9.99,IF(D${inInterp.rMcap}>0.1,ABS(D${rMin})/D${inInterp.rMcap},IF(ABS(D${rMin})>0,9.99,D${rN}/D${rOne})))`, v: ip.ur, s: urStyle(S, ip.ur) }, 'UR', { v: 1.0, s: S.NUM3 }, { f: `IF(D${sb.nextRowNum()}<=1,"${passWord}","${failWord}")`, t: 'str', v: ip.pass ? passWord : failWord, s: ip.pass ? S.BADGE_PASS : S.BADGE_FAIL });
 
-  // 3. IN-PLANE SHEAR & DETAILING (Table 3.9 vmax <= 5.0 MPa, Table 3.27 minHoriz = 0.25% T / 0.30% R)
-  sb.addMergedBanner(`3. ${L('IN-PLANE HORIZONTAL SHEAR & DETAILING', '平面內水平抗剪與表 3.27 構造')} — Table 3.9 & Table 3.27`, S.CHK_HDR, 7, 20);
-  const rDeff = addStep(L('Effective Shear Depth & Stress v', '抗剪有效高度與剪應力'), 'v', 'd_eff = 0.8·Lw ; v = V / (hw · d_eff) ≤ 5.0', { f: `(ABS(D${rV})*1000)/(D${rHw}*0.8*D${rLw})`, v: sh.v, s: S.NUM2_BOLD }, 'N/mm²', { f: `MIN(0.8*SQRT(D${rFcu}),5)`, v: sh.vMax, s: S.NUM2 }, { v: 'v_max', s: S.TEXT_C });
-  const rDeffCap = addStep(L('Effective Depth for Table 3.9 vc', '表 3.9 抗剪計算高度'), 'd_vc', '= MIN(0.8·Lw, 1000)', { f: `MIN(0.8*D${rLw},1000)`, v: Math.min(0.8 * d.Lw, 1000), s: S.NUM0 }, 'mm');
-  const wallRhoVc = Math.max(0.15, Math.min(3, 25 * rb.AscTotal / (d.hw * Math.min(0.8 * d.Lw, 1000))));
-  const wallDfVc = Math.max(1.0, Math.pow(400 / Math.max(50, Math.min(0.8 * d.Lw, 1000)), 0.25));
-  const wallFcuVc = Math.pow(Math.min(40, Math.max(20, d.fcu)) / 25, 1 / 3);
-  const wallVcBase = +((0.79 / 1.25) * Math.pow(wallRhoVc, 1 / 3) * wallDfVc * wallFcuVc).toFixed(3);
-  const { rVc } = addVcSteps('Wall', `0.25*D${rAscTot}`, `D${rHw}`, `D${rDeffCap}`, rFcu, { rhoPct: +wallRhoVc.toFixed(3), depthFactor: +wallDfVc.toFixed(3), fcuFactor: +wallFcuVc.toFixed(3), vc: wallVcBase }, true);
-  const rVcWall = addStep(L('Axial-Enhanced Wall Shear vc,wall', '軸壓增強牆體抗剪強度'), 'v_c,w', '= vc + MAX(0, MIN(vmax−vc, 0.2·(N·1000/Ac)))', { f: `D${rVc}+MAX(0,MIN(F${rDeff}-D${rVc},0.2*((D${rN}*1000)/F${rLw})))`, v: sh.vcWall, s: S.NUM3_BOLD }, 'N/mm²');
-  const rAsh = addStep(L('Horizontal Shear Steel Req vs Prov', '水平抗剪鋼筋所需與實配'), 'Ash/sh', 'Req = IF(v>vc,w+0.4, hw(v−vc,w)/fyd, 0.4hw/fyd)', { f: `IF(D${rDeff}>D${rVcWall}+0.4,(D${rHw}*(D${rDeff}-D${rVcWall}))/F${rFy},(0.4*D${rHw})/F${rFy})`, v: sh.AshSvReq, s: S.NUM3 }, 'mm²/mm', { f: `(2*PI()*D${rHDia}^2/4)/MAX(1,F${rHDia})`, v: sh.AshSvProv, s: S.NUM3 }, { v: 'Prov 2L', s: S.TEXT_C });
-  const rUrShear = addStep(L('In-Plane Shear Utilization Ratio', '牆體抗剪應力比'), 'UR_V', '= MAX(v/vmax, IF(v>vc,w, Ash_req/Ash_prov, 0))', { f: `MAX(D${rDeff}/F${rDeff},IF(D${rDeff}>D${rVcWall},D${rAsh}/MAX(0.01,F${rAsh}),0))`, v: sh.ur, s: urStyle(S, sh.ur) }, 'UR', { v: 1.0, s: S.NUM3 }, { f: `IF(D${sb.nextRowNum()}<=1,"${passWord}","${failWord}")`, t: 'str', v: sh.pass ? passWord : failWord, s: sh.pass ? S.BADGE_PASS : S.BADGE_FAIL });
-  const rMaxWSp = addStep(L('Table 3.27 Spacing & Ratio Limits', '表 3.27 構造限值'), 's_max', 's_max = MIN(3·hw, 400); ρh≥0.25% (T) / 0.30% (R)', { f: `MIN(3*D${rHw},400)`, v: dt.maxBarSp, s: S.NUM0 }, 'mm', { f: `IF(D${rFy}<=300,0.3,0.25)`, v: dt.minHorizPct, s: S.NUM2 }, { v: 'min ρ_h (%)', s: S.TEXT_C });
+  // 3. WORKING HORIZONTAL SHEAR & DETAILING
+  sb.addMergedBanner(`3. ${L('IN-PLANE WORKING SHEAR & DETAILING', '平面內工作抗剪與構造檢核')} — Table 3.1 (pv, 4·pv)`, S.CHK_HDR, 7, 20);
+  const rVwall = addStep(L('Working Horizontal Shear Stress v', '平面內工作剪應力 v'), 'v', '= (|V|×1000) / (hw · 0.8·Lw) ≤ 4·p_v', { f: `(ABS(D${rV})*1000)/(D${rHw}*0.8*D${rLw})`, v: sh.v, s: S.NUM2_BOLD }, 'N/mm²', { f: `D${rPv}`, v: sh.pv, s: S.NUM3 }, { v: 'p_v (MPa)', s: S.TEXT_C });
+  const rAsh = addStep(L('Horizontal Shear Steel Req vs Prov', '水平抗剪鋼筋所需與實配'), 'Ash/sh', '= IF(v>pv, V·1000/(p_sv·0.8·Lw), 0.0015·hw)', { f: `IF(D${rVwall}>D${rPv},(ABS(D${rV})*1000)/(F${rPsc}*0.8*D${rLw}),0.0015*D${rHw})`, v: sh.AshSvReq, s: S.NUM3 }, 'mm²/mm', { f: `(2*PI()*D${rHDia}^2/4)/MAX(1,F${rHDia})`, v: sh.AshSvProv, s: S.NUM3 }, { v: 'Prov 2L', s: S.TEXT_C });
+  const rUrShear = addStep(L('In-Plane Shear Utilization Ratio', '牆體抗剪應力比'), 'UR_V', '= MAX(v/(4·pv), IF(v>pv, req/prov, v/pv))', { f: `MAX(D${rVwall}/F${rPba},IF(D${rVwall}>D${rPv},D${rAsh}/MAX(0.01,F${rAsh}),D${rVwall}/D${rPv}))`, v: sh.ur, s: urStyle(S, sh.ur) }, 'UR', { v: 1.0, s: S.NUM3 }, { f: `IF(D${sb.nextRowNum()}<=1,"${passWord}","${failWord}")`, t: 'str', v: sh.pass ? passWord : failWord, s: sh.pass ? S.BADGE_PASS : S.BADGE_FAIL });
+  const rMaxWSp = addStep(L('Wall Spacing & Ratio Limits', '牆體間距與最小配筋限值'), 's_max', 's_max = MIN(3·hw, 400); ρh≥0.25% (T) / 0.30% (R)', { f: `MIN(3*D${rHw},400)`, v: dt.maxBarSp, s: S.NUM0 }, 'mm', { f: `IF(D${rFy}<=300,0.3,0.25)`, v: dt.minHorizPct, s: S.NUM2 }, { v: 'min ρ_h (%)', s: S.TEXT_C });
   const urWallDetCached = dt.pass ? +Math.min(0.95, sl.slenderness / sl.maxSlendLimit).toFixed(3) : 1.05;
-  const rUrDet = addStep(L('Wall Detailing & Slenderness UR', '構造與長細比應力比'), 'UR_det', '0.4%≤ρv≤4%, ρh≥min, sv/sh≤s_max, λ≤λ_max', { f: `IF(AND(D${rRhoVH}>=0.4,D${rRhoVH}<=4,F${rRhoVH}>=F${rMaxWSp},F${rVDia}<=D${rMaxWSp},F${rHDia}<=D${rMaxWSp},F${rLe}<=D${rMaxSl}),MIN(0.95,F${rLe}/D${rMaxSl}),1.05)`, v: urWallDetCached, s: dt.pass ? S.UR_PASS : S.UR_FAIL }, 'UR', { v: 1.0, s: S.NUM3 }, { f: `IF(D${sb.nextRowNum()}<=1,"${passWord}","${failWord}")`, t: 'str', v: dt.pass ? passWord : failWord, s: dt.pass ? S.BADGE_PASS : S.BADGE_FAIL });
+  const rUrDet = addStep(L('Wall Detailing & Slenderness UR', '構造與長細比應力比'), 'UR_det', '0.4%≤ρv≤4%, ρh≥min, sv/sh≤s_max, λ≤λ_max', { f: `IF(AND(D${rRhoVH}>=0.4,D${rRhoVH}<=4,F${rRhoVH}>=F${rMaxWSp},F${rVDia}<=D${rMaxWSp},F${rHDia}<=D${rMaxWSp},D${rLe}<=F${rBeta}),MIN(0.95,D${rLe}/F${rBeta}),1.05)`, v: urWallDetCached, s: dt.pass ? S.UR_PASS : S.UR_FAIL }, 'UR', { v: 1.0, s: S.NUM3 }, { f: `IF(D${sb.nextRowNum()}<=1,"${passWord}","${failWord}")`, t: 'str', v: dt.pass ? passWord : failWord, s: dt.pass ? S.BADGE_PASS : S.BADGE_FAIL });
 
   finalizeSummary([
-    { name: L('In-Plane N–M Interaction', '平面內壓彎'), sym: 'UR_in', clause: 'Cl. 3.9.3', ref: `D${rUrIn}`, val: ip.ur, pass: ip.pass },
-    { name: L('Out-of-Plane Axial + Bending', '平面外壓彎'), sym: 'UR_out', clause: 'Cl. 3.9.3.7', ref: `D${rUrOut}`, val: op.ur, pass: op.pass },
-    { name: L('In-Plane Horizontal Shear', '平面內抗剪'), sym: 'UR_V', clause: 'Table 3.9 (vmax≤5.0)', ref: `D${rUrShear}`, val: sh.ur, pass: sh.pass },
-    { name: L('HK 1987 Wall Detailing', '香港 1987 表 3.27 構造'), sym: 'UR_det', clause: 'Table 3.27 / Cl. 3.12.5', ref: `D${rUrDet}`, val: urWallDetCached, pass: dt.pass }
+    { name: L('In-Plane Working N–M (SLS)', '平面內工作壓彎 (SLS)'), sym: 'UR_in', clause: 'Cl. 3.4', ref: `D${rUrIn}`, val: ip.ur, pass: ip.pass },
+    { name: L('Out-of-Plane N–M (Table 3.9 Cr)', '平面外壓彎 (表 3.9 Cr)'), sym: 'UR_out', clause: 'Cl. 3.4 / Tbl 3.9', ref: `D${rUrOut}`, val: op.ur, pass: op.pass },
+    { name: L('In-Plane Working Shear', '平面內工作抗剪'), sym: 'UR_V', clause: 'Table 3.1', ref: `D${rUrShear}`, val: sh.ur, pass: sh.pass },
+    { name: L('Wall Detailing & Slenderness', '牆體構造與長細比'), sym: 'UR_det', clause: 'Detailing', ref: `D${rUrDet}`, val: urWallDetCached, pass: dt.pass }
   ], res.summary.pass, res.summary.maxUR, res.summary.governingCheck);
 
   return { sheetNames, sheetsXml: [sb.toXml('portrait', true), nmSheet.xml] };
 }
 
-// ==================== MODULE 5: PUNCHING SHEAR (CL. 3.7.7) ====================
+// ==================== MODULE 5: PUNCHING SHEAR (CL. 3.7.6 h/2 PERIMETER, SLS) ====================
 function buildPunchingWorkbook(d, res, lang, S) {
-  const sheetNames = lang === 'zh' ? ['沖切剪力計算書', '構件總表數據'] : ['Punching Calc Sheet', 'Schedule Data'];
-  const ctx = createSheetContext(lang, S, 'FLAT SLAB PUNCHING SHEAR (Cl. 3.7.7)', '無梁樓板沖切剪力 (Cl. 3.7.7)', d.ref);
-  const { sb, L, passWord, failWord, addStep, addSectionHeader, addVcSteps, finalizeSummary } = ctx;
-  const g = res.geometry, f = res.forces, fc = res.face, p1 = res.perimeter1;
+  const sheetNames = lang === 'zh' ? ['沖切剪力計算書(SLS)', '構件總表數據'] : ['Punching Calc (SLS)', 'Schedule Data'];
+  const ctx = createSheetContext(lang, S, 'FLAT SLAB PUNCHING SHEAR (Cl. 3.7.6 h/2 — SLS)', '無梁樓板沖切剪力 (Cl. 3.7.6 h/2 — SLS)', d.ref);
+  const { sb, L, passWord, failWord, addStep, addSectionHeader, addTable31Steps, finalizeSummary } = ctx;
+  const g = res.geometry, m = res.material, f = res.forces, fc = res.face, p1 = res.perimeter1;
   const isCircInt = d.colShape === 'circular' && d.colLocation === 'interior';
 
-  addSectionHeader('SECTION A. DESIGN INPUTS (BLUE CELLS = EDITABLE INPUTS)', 'A. 設計輸入參數 (藍色底格為可編輯輸入)');
-  const rFcu = addStep(L('Concrete Cube Strength', '混凝土立方體強度'), 'f_cu', 'Concrete grade (C20–C60)', { v: d.fcu, s: S.INP_0 }, 'N/mm²');
-  const rFyv = addStep(L('Punching Link Strength', '抗沖切箍筋屈服強度'), 'f_yv', '460 (T) / 250 (R) ; f_yvd = 0.87 × f_yv', { v: d.fyv, s: S.INP_0 }, 'N/mm²', { f: `0.87*D${sb.nextRowNum()}`, v: 0.87 * d.fyv, s: S.NUM1 }, { v: 'f_yvd', s: S.TEXT_C });
+  addSectionHeader('SECTION A. DESIGN INPUTS — UNFACTORED WORKING LOADS (SLS)', 'A. 設計輸入參數 — 正常使用荷載 (SLS)');
+  const rFcu = addStep(L('Concrete Grade (Table 3.1)', '混凝土等級 (表 3.1)'), 'f_cu', 'Grades C20–C45', { v: d.fcu, s: S.INP_0 }, 'N/mm²');
+  const rWind = addStep(L('Wind Stress Factor (Cl. 3.1.6)', '風載係數 (Cl. 3.1.6)'), 'k_wind', '1.00 Gravity / 1.25 Wind', { v: d.windCase ? 1.25 : 1.0, s: S.INP_2 }, '—');
+  const rFyv = addStep(L('Punching Link Grade (Table 3.2)', '抗沖切箍筋等級 (表 3.2)'), 'f_yv', '460 (psv=175) / 250 (psv=140)', { v: d.fyv, s: S.INP_0 }, 'N/mm²', { f: `MIN(250,D${rWind}*IF(D${sb.nextRowNum()}<=300,140,175))`, v: m.psv, s: S.NUM1_BOLD }, { v: 'p_sv', s: S.TEXT_C });
   const rCov = addStep(L('Top Cover', '頂面保護層'), 'c', 'Cover to top bars', { v: d.cover, s: S.INP_0 }, 'mm');
-  const rH = addStep(L('Flat Slab Thickness', '無梁樓板厚度'), 'h', 'Min 200 mm if links required', { v: d.h, s: S.INP_0 }, 'mm');
+  const rH = addStep(L('Flat Slab Thickness h', '無梁樓板厚度 h'), 'h', 'Critical perimeter at h/2 (Cl. 3.7.6)', { v: d.h, s: S.INP_0 }, 'mm');
   const rCx = addStep(L('Column Dimension cx / cy', '柱截面尺寸 cx / cy'), 'c_x', `${d.colLocation} / ${d.colShape}`, { v: d.cx, s: S.INP_0 }, 'mm', { v: d.colShape === 'circular' ? d.cx : d.cy, s: S.INP_0 }, { v: 'c_y (Input)', s: S.TEXT_C });
-  const rV = addStep(L('Factored Column Load V', '設計沖切荷載 V'), 'V', 'Factored reaction', { v: d.V_kN, s: S.INP_1 }, 'kN');
-  const rMt = addStep(L('Unbalanced Moment Mt', '不平衡傳遞彎矩 Mt'), 'M_t', '0 = simplified β (Cl. 3.7.6.2)', { v: d.Mt_kNm, s: S.INP_1 }, 'kNm');
+  const rV = addStep(L('Working Column Load V (SLS)', '工作沖切荷載 V (SLS)'), 'V', 'Unfactored working reaction', { v: d.V_kN, s: S.INP_1 }, 'kN');
+  const rMt = addStep(L('Working Unbalanced Moment Mt (SLS)', '工作不平衡彎矩 Mt (SLS)'), 'M_t', '0 = simplified β', { v: d.Mt_kNm, s: S.INP_1 }, 'kNm');
   const rBetaMin = addStep(L('Simplified Moment Factor β_min', '簡化彎矩放大係數'), 'β_min', '1.15 int / 1.40 edge / 1.50 corner', { v: d.colLocation === 'interior' ? 1.15 : d.colLocation === 'edge' ? 1.40 : 1.50, s: S.INP_2 }, '—');
-  const rDiaX = addStep(L('Top X Bar Ø & Spacing', '頂層 X 向鋼筋'), 'Ø_x', 'As,x = (πØ²/4)·(1000/s)', { v: d.diaX, s: S.INP_0 }, 'mm', { v: d.spacingX, s: S.INP_0 }, { v: 's_x (Input)', s: S.TEXT_C });
-  const rDiaY = addStep(L('Top Y Bar Ø & Spacing', '頂層 Y 向鋼筋'), 'Ø_y', 'As,y = (πØ²/4)·(1000/s)', { v: d.diaY, s: S.INP_0 }, 'mm', { v: d.spacingY, s: S.INP_0 }, { v: 's_y (Input)', s: S.TEXT_C });
+  const rDiaX = addStep(L('Top X Bar Ø & Spacing', '頂層 X 向鋼筋'), 'Ø_x', 'Outer top bars', { v: d.diaX, s: S.INP_0 }, 'mm', { v: d.spacingX, s: S.INP_0 }, { v: 's_x (Input)', s: S.TEXT_C });
+  const rDiaY = addStep(L('Top Y Bar Ø & Spacing', '頂層 Y 向鋼筋'), 'Ø_y', 'Inner top bars', { v: d.diaY, s: S.INP_0 }, 'mm', { v: d.spacingY, s: S.INP_0 }, { v: 's_y (Input)', s: S.TEXT_C });
   const rLinkDia = addStep(L('Punching Link Ø & Legs/Ring', '每圈抗沖切箍筋'), 'Ø_link', 'ΣAsv,prov = n_legs × πØ²/4', { v: d.linkDia, s: S.INP_0 }, 'mm', { v: d.linksPerPerim, s: S.INP_0 }, { v: 'Legs/ring', s: S.TEXT_C });
 
   sb.addBlankRow(8);
   addSectionHeader('SECTION B. STEP-BY-STEP CALCULATIONS (100% LIVE EXCEL FORMULAS)', 'B. 逐條詳細規範計算步驟 (100% Excel 實時公式)');
+  const { rPv, rPba } = addTable31Steps(rFcu, rWind, m);
 
-  const rD = addStep(L('Average Effective Depth d', '平均有效高度 d'), 'd', 'dx = h−c−Øx/2 ; dy = h−c−Øx−Øy/2 ; d = (dx+dy)/2', { f: `((D${rH}-D${rCov}-D${rDiaX}/2)+(D${rH}-D${rCov}-D${rDiaX}-D${rDiaY}/2))/2`, v: g.d, s: S.NUM1_BOLD }, 'mm');
-  const rRhoAvg = addStep(L('Geometric Mean Steel Ratio ρ_avg', '平均配筋率 ρ_avg'), 'ρ_avg', '= √(ρ_x · ρ_y) ; As_avg = ρ_avg/100·1000·d', { f: `SQRT(MAX(0.01,((100*(PI()*D${rDiaX}^2/4)*(1000/F${rDiaX}))/(1000*(D${rH}-D${rCov}-D${rDiaX}/2)))*((100*(PI()*D${rDiaY}^2/4)*(1000/F${rDiaY}))/(1000*(D${rH}-D${rCov}-D${rDiaX}-D${rDiaY}/2)))))`, v: g.rhoAvg, s: S.NUM2 }, '%', { f: `(D${sb.nextRowNum()}/100)*1000*D${rD}`, v: (g.rhoAvg / 100) * 1000 * g.d, s: S.NUM0 }, { v: 'As_avg (mm²/m)', s: S.TEXT_C });
-
+  const rD = addStep(L('Average Depth d & Lever Arm la', '平均有效高度 d 與內力臂 la'), 'd', 'd = (dx+dy)/2 ; la = 0.87·d', { f: `((D${rH}-D${rCov}-D${rDiaX}/2)+(D${rH}-D${rCov}-D${rDiaX}-D${rDiaY}/2))/2`, v: g.d, s: S.NUM1 }, 'mm', { f: `0.87*D${sb.nextRowNum()}`, v: g.la, s: S.NUM1_BOLD }, { v: 'l_a (mm)', s: S.TEXT_C });
   const u0F = isCircInt ? `PI()*D${rCx}` : d.colLocation === 'interior' ? `2*(D${rCx}+F${rCx})` : d.colLocation === 'edge' ? `D${rCx}+2*F${rCx}` : `D${rCx}+F${rCx}`;
-  const u1AddF = isCircInt ? `3*PI()*D${rD}` : d.colLocation === 'interior' ? `12*D${rD}` : d.colLocation === 'edge' ? `6*D${rD}` : `3*D${rD}`;
-  const xPerF = d.colLocation === 'corner' ? `D${rCx}+1.5*D${rD}` : `D${rCx}+3*D${rD}`;
-  const duF = isCircInt ? `1.5*PI()*D${rD}` : d.colLocation === 'interior' ? `6*D${rD}` : d.colLocation === 'edge' ? `3*D${rD}` : `1.5*D${rD}`;
+  const u1AddF = isCircInt ? `PI()*D${rH}` : d.colLocation === 'interior' ? `4*D${rH}` : d.colLocation === 'edge' ? `2*D${rH}` : `D${rH}`;
+  const xPerF = d.colLocation === 'corner' ? `D${rCx}+0.5*D${rH}` : `D${rCx}+D${rH}`;
+  const duF = isCircInt ? `PI()*D${rH}` : d.colLocation === 'interior' ? `4*D${rH}` : d.colLocation === 'edge' ? `2*D${rH}` : `D${rH}`;
 
-  const rU0 = addStep(L('Column Face Perimeter u₀ & 1.5d u₁', '柱邊周界 u₀ 與 1.5d 周界 u₁'), 'u₀', 'Cl. 3.7.7.6 & Fig. 3.16', { f: u0F, v: g.u0, s: S.NUM0_BOLD }, 'mm', { f: `D${sb.nextRowNum()}+${u1AddF}`, v: g.u1, s: S.NUM0_BOLD }, { v: 'u₁ (mm)', s: S.TEXT_C });
-  const rBeta = addStep(L('Moment Magnification β & Veff', '彎矩放大係數 β 與有效荷載'), 'β', '= IF(|Mt|>0.01, MAX(β_min, 1+1.5Mt/(V·x)), β_min)', { f: `IF(AND(ABS(D${rMt})>0.01,D${rV}>0.1),MAX(D${rBetaMin},1+(1.5*ABS(D${rMt})*1000000)/(D${rV}*1000*(${xPerF}))),D${rBetaMin})`, v: f.beta, s: S.NUM3 }, '—', { f: `D${sb.nextRowNum()}*ABS(D${rV})`, v: f.Veff_kN, s: S.NUM1_BOLD }, { v: 'V_eff (kN)', s: S.TEXT_C });
+  const rU0 = addStep(L('Column Face u₀ & Cl. 3.7.6 h/2 u₁', '柱邊周界 u₀ 與 h/2 周界 u₁'), 'u₀', 'Cl. 3.7.6: critical perimeter at h/2', { f: u0F, v: g.u0, s: S.NUM0_BOLD }, 'mm', { f: `D${sb.nextRowNum()}+${u1AddF}`, v: g.u1, s: S.NUM0_BOLD }, { v: 'u₁ (mm)', s: S.TEXT_C });
+  const rBeta = addStep(L('Moment Magnification β & Veff (SLS)', '彎矩放大係數 β 與有效工作荷載'), 'β', '= IF(|Mt|>0.01, MAX(β_min, 1+1.5Mt/(V·x)), β_min)', { f: `IF(AND(ABS(D${rMt})>0.01,D${rV}>0.1),MAX(D${rBetaMin},1+(1.5*ABS(D${rMt})*1000000)/(D${rV}*1000*(${xPerF}))),D${rBetaMin})`, v: f.beta, s: S.NUM3 }, '—', { f: `D${sb.nextRowNum()}*ABS(D${rV})`, v: f.Veff_kN, s: S.NUM1_BOLD }, { v: 'V_eff (kN)', s: S.TEXT_C });
 
-  // 1. FACE CHECK (vmax <= 5.0 MPa)
-  sb.addMergedBanner(`1. ${L('COLUMN FACE MAXIMUM SHEAR CHECK', '柱邊最大剪應力驗算')} — Cl. 3.7.7.2 (vmax ≤ 5.0 MPa)`, S.CHK_HDR, 7, 20);
-  const rV0 = addStep(L('Column Face Shear Stress v₀', '柱邊剪應力 v₀'), 'v₀', '= (V_eff × 1000) / (u₀ · d) ≤ MIN(0.8·√fcu, 5.0)', { f: `(F${rBeta}*1000)/(D${rU0}*D${rD})`, v: fc.v0, s: S.NUM3_BOLD }, 'N/mm²', { f: `MIN(0.8*SQRT(D${rFcu}),5)`, v: fc.vMax, s: S.NUM2 }, { v: 'v_max', s: S.TEXT_C });
-  const rUrFace = addStep(L('Column Face Shear UR', '柱邊沖切應力比'), 'UR_0', '= v₀ / v_max', { f: `D${rV0}/F${rV0}`, v: fc.ur, s: urStyle(S, fc.ur) }, 'UR', { v: 1.0, s: S.NUM3 }, { f: `IF(D${sb.nextRowNum()}<=1,"${passWord}","${failWord}")`, t: 'str', v: fc.pass ? passWord : failWord, s: fc.pass ? S.BADGE_PASS : S.BADGE_FAIL });
+  // 1. FACE SHEAR
+  sb.addMergedBanner(`1. ${L('COLUMN FACE WORKING SHEAR CHECK (v₀ ≤ 4·pv)', '柱邊最大工作剪應力 (≤ 4·pv)')} — Table 3.1`, S.CHK_HDR, 7, 20);
+  const rV0 = addStep(L('Column Face Shear Stress v₀', '柱邊剪應力 v₀'), 'v₀', '= (V_eff × 1000) / (u₀ · l_a) ≤ 4·p_v', { f: `(F${rBeta}*1000)/(D${rU0}*F${rD})`, v: fc.v0, s: S.NUM3_BOLD }, 'N/mm²', { f: `F${rPba}`, v: fc.vMax, s: S.NUM2 }, { v: '4·p_v', s: S.TEXT_C });
+  const rUrFace = addStep(L('Column Face Shear UR', '柱邊沖切應力比'), 'UR_0', '= v₀ / (4·p_v)', { f: `D${rV0}/F${rV0}`, v: fc.ur, s: urStyle(S, fc.ur) }, 'UR', { v: 1.0, s: S.NUM3 }, { f: `IF(D${sb.nextRowNum()}<=1,"${passWord}","${failWord}")`, t: 'str', v: fc.pass ? passWord : failWord, s: fc.pass ? S.BADGE_PASS : S.BADGE_FAIL });
 
-  // 2. 1.5d PERIMETER & LINKS
-  sb.addMergedBanner(`2. ${L('CRITICAL PERIMETER u₁ (1.5d) & PUNCHING LINKS', '1.5d 臨界周界與抗沖切箍筋')} — Cl. 3.7.7.5–6 & Table 3.9`, S.CHK_HDR, 7, 20);
-  const { rVc } = addVcSteps('Punch', `F${rRhoAvg}`, '1000', `D${rD}`, rFcu, { rhoPct: Math.max(0.15, Math.min(3, g.rhoAvg)), depthFactor: Math.max(0.67, Math.pow(400 / Math.max(50, g.d), 0.25)), fcuFactor: Math.pow(Math.min(40, Math.max(20, d.fcu)) / 25, 1 / 3), vc: p1.vc }, false);
-  const rV1 = addStep(L('Critical Perimeter Shear Stress v₁', '1.5d 臨界剪應力 v₁'), 'v₁', '= (V_eff × 1000) / (u₁ · d) ≤ 2·vc', { f: `(F${rBeta}*1000)/(F${rU0}*D${rD})`, v: p1.v1, s: S.NUM3_BOLD }, 'N/mm²', { f: `2*D${rVc}`, v: p1.twoVc, s: S.NUM3 }, { f: `IF(D${sb.nextRowNum()}<=D${rVc},"NO LINKS",IF(D${sb.nextRowNum()}<=F${sb.nextRowNum()},"LINKS REQ","FAIL >2vc"))`, t: 'str', v: !p1.needsLinks ? 'NO LINKS' : (p1.exceeds2vc ? 'FAIL >2vc' : 'LINKS REQ'), s: !p1.needsLinks ? S.BADGE_PASS : (p1.exceeds2vc ? S.BADGE_FAIL : S.BADGE_WARN) });
-  const rAsv1 = addStep(L('Required Punching Links ΣAsv per Ring', '每圈所需抗沖切箍筋'), 'ΣAsv', 'Cl. 3.7.7.5 (≤1.6vc vs 1.6–2.0vc)', { f: `IF(D${rV1}<=D${rVc},0,IF(D${rV1}<=1.6*D${rVc},MAX((0.4*F${rU0}*D${rD})/F${rFyv},((D${rV1}-D${rVc})*F${rU0}*D${rD})/F${rFyv}),MAX((0.4*F${rU0}*D${rD})/F${rFyv},(5*(0.7*D${rV1}-D${rVc})*F${rU0}*D${rD})/F${rFyv})))`, v: p1.AsvReq1, s: S.NUM0_BOLD }, 'mm²/ring', { f: `F${rLinkDia}*(PI()*D${rLinkDia}^2/4)`, v: p1.AsvProvPerPerim, s: S.NUM0 }, { v: 'Provided', s: S.TEXT_C });
-  const rUrLinks = addStep(L('Perimeter u₁ / Links Utilization', '臨界周界與箍筋應力比'), 'UR_1', '= IF(v₁>vc, IF(v₁>2vc, MAX(1.05,v₁/2vc), ΣAsv/Prov), v₁/vc)', { f: `IF(D${rV1}>D${rVc},IF(D${rV1}>2*D${rVc},MAX(1.05,D${rV1}/(2*D${rVc})),D${rAsv1}/MAX(1,F${rAsv1})),D${rV1}/D${rVc})`, v: p1.ur, s: urStyle(S, p1.ur) }, 'UR', { v: 1.0, s: S.NUM3 }, { f: `IF(D${sb.nextRowNum()}<=1,"${passWord}","${failWord}")`, t: 'str', v: p1.pass ? passWord : failWord, s: p1.pass ? S.BADGE_PASS : S.BADGE_FAIL });
-  const rThin = addStep(L('Min Slab Thickness Check for Links', '抗沖切箍筋最小板厚'), 'UR_h', 'Cl. 3.7.7.5: h ≥ 200 mm if links required', { f: `IF(AND(D${rV1}>D${rVc},D${rH}<200),200/D${rH},0)`, v: p1.thinSlabWarn ? 200 / d.h : 0, s: p1.thinSlabWarn ? S.UR_FAIL : S.UR_PASS }, 'UR', { v: 1.0, s: S.NUM3 }, { f: `IF(D${sb.nextRowNum()}<=1,"${passWord}","FAIL h<200")`, t: 'str', v: p1.thinSlabWarn ? 'FAIL h<200' : passWord, s: p1.thinSlabWarn ? S.BADGE_FAIL : S.BADGE_PASS });
+  // 2. h/2 PERIMETER & LINKS
+  sb.addMergedBanner(`2. ${L('CRITICAL PERIMETER u₁ (at h/2) & PUNCHING LINKS', 'h/2 臨界周界與抗沖切箍筋')} — Cl. 3.7.6 & Table 3.1`, S.CHK_HDR, 7, 20);
+  const rV1 = addStep(L('Critical Perimeter Shear Stress v₁', 'h/2 臨界剪應力 v₁'), 'v₁', '= (V_eff × 1000) / (u₁ · l_a) ≤ 2·p_v', { f: `(F${rBeta}*1000)/(F${rU0}*F${rD})`, v: p1.v1, s: S.NUM3_BOLD }, 'N/mm²', { f: `2*D${rPv}`, v: p1.twoVc, s: S.NUM3 }, { f: `IF(D${sb.nextRowNum()}<=D${rPv},"NO LINKS",IF(D${sb.nextRowNum()}<=F${sb.nextRowNum()},"LINKS REQ","FAIL >2pv"))`, t: 'str', v: !p1.needsLinks ? 'NO LINKS' : (p1.exceeds2vc ? 'FAIL >2pv' : 'LINKS REQ'), s: !p1.needsLinks ? S.BADGE_PASS : (p1.exceeds2vc ? S.BADGE_FAIL : S.BADGE_WARN) });
+  const rAsv1 = addStep(L('Required Punching Links ΣAsv per Ring', '每圈所需抗沖切箍筋'), 'ΣAsv', 'Whole shear across 2 rings: 0.5·V_eff / p_sv', { f: `IF(D${rV1}<=D${rPv},0,(0.5*F${rBeta}*1000)/F${rFyv})`, v: p1.AsvReq1, s: S.NUM0_BOLD }, 'mm²/ring', { f: `F${rLinkDia}*(PI()*D${rLinkDia}^2/4)`, v: p1.AsvProvPerPerim, s: S.NUM0 }, { v: 'Provided', s: S.TEXT_C });
+  const rUrLinks = addStep(L('Perimeter u₁ / Links Utilization', '臨界周界與箍筋應力比'), 'UR_1', '= IF(v₁>pv, IF(v₁>2pv, MAX(1.05,v₁/2pv), ΣAsv/Prov), v₁/pv)', { f: `IF(D${rV1}>D${rPv},IF(D${rV1}>2*D${rPv},MAX(1.05,D${rV1}/(2*D${rPv})),D${rAsv1}/MAX(1,F${rAsv1})),D${rV1}/D${rPv})`, v: p1.ur, s: urStyle(S, p1.ur) }, 'UR', { v: 1.0, s: S.NUM3 }, { f: `IF(D${sb.nextRowNum()}<=1,"${passWord}","${failWord}")`, t: 'str', v: p1.pass ? passWord : failWord, s: p1.pass ? S.BADGE_PASS : S.BADGE_FAIL });
+  const rThin = addStep(L('Min Slab Thickness Check for Links', '抗沖切箍筋最小板厚'), 'UR_h', 'h ≥ 200 mm if links required', { f: `IF(AND(D${rV1}>D${rPv},D${rH}<200),200/D${rH},0)`, v: p1.thinSlabWarn ? 200 / d.h : 0, s: p1.thinSlabWarn ? S.UR_FAIL : S.UR_PASS }, 'UR', { v: 1.0, s: S.NUM3 }, { f: `IF(D${sb.nextRowNum()}<=1,"${passWord}","FAIL h<200")`, t: 'str', v: p1.thinSlabWarn ? 'FAIL h<200' : passWord, s: p1.thinSlabWarn ? S.BADGE_FAIL : S.BADGE_PASS });
 
-  sb.addMergedBanner(`3. ${L('OUTER PERIMETER CHECKS (0.75d INCREMENTS)', '外圍周界檢核 (每 0.75d 遞增)')} — Cl. 3.7.7.6`, S.CHK_HDR, 7, 20);
+  sb.addMergedBanner(`3. ${L('OUTER PERIMETER CHECKS (0.5h INCREMENTS)', '外圍周界檢核 (每 0.5h 遞增)')} — Cl. 3.7.6`, S.CHK_HDR, 7, 20);
   for (let k = 1; k <= 4; k++) {
     const ukF = `F${rU0}+${k}*(${duF})`;
-    addStep(`Outer Perimeter #${k} (${(1.5 + 0.75 * k).toFixed(2)}d)`, `v_out${k}`, `u = u₁ + ${k}·Δu ; v = Veff / (u·d)`, { f: `(F${rBeta}*1000)/((${ukF})*D${rD})`, v: 0, s: S.NUM3 }, 'N/mm²', { f: ukF, v: 0, s: S.NUM0 }, { f: `IF(D${sb.nextRowNum()}>D${rVc},"LINKS REQ","OK (≤vc)")`, t: 'str', v: 'OK', s: S.TEXT_C });
+    addStep(`Outer Perimeter #${k} (${(0.5 + 0.5 * k).toFixed(1)}h)`, `v_out${k}`, `u = u₁ + ${k}·Δu ; v = Veff / (u·la)`, { f: `(F${rBeta}*1000)/((${ukF})*F${rD})`, v: 0, s: S.NUM3 }, 'N/mm²', { f: ukF, v: 0, s: S.NUM0 }, { f: `IF(D${sb.nextRowNum()}>D${rPv},"LINKS REQ","OK (≤pv)")`, t: 'str', v: 'OK', s: S.TEXT_C });
   }
 
   const { rRef, rTotal } = finalizeSummary([
-    { name: L('Column Face Shear (v₀ ≤ 5.0)', '柱邊沖切剪應力'), sym: 'UR_0', clause: 'Cl. 3.7.7.2', ref: `D${rUrFace}`, val: fc.ur, pass: fc.pass },
-    { name: L('Critical Perimeter u₁ & Links', '1.5d 周界與箍筋'), sym: 'UR_1', clause: 'Cl. 3.7.7.5–6', ref: `D${rUrLinks}`, val: p1.ur, pass: p1.pass },
-    { name: L('Min Thickness for Links (h≥200)', '最小板厚要求'), sym: 'UR_h', clause: 'Cl. 3.7.7.5', ref: `D${rThin}`, val: p1.thinSlabWarn ? 200 / d.h : 0, pass: !p1.thinSlabWarn }
+    { name: L('Column Face Shear (v₀ ≤ 4·pv)', '柱邊工作剪應力'), sym: 'UR_0', clause: 'Table 3.1', ref: `D${rUrFace}`, val: fc.ur, pass: fc.pass },
+    { name: L('Critical Perimeter h/2 & Links', 'h/2 周界與箍筋'), sym: 'UR_1', clause: 'Cl. 3.7.6 / Tbl 3.1', ref: `D${rUrLinks}`, val: p1.ur, pass: p1.pass },
+    { name: L('Min Thickness for Links (h≥200)', '最小板厚要求'), sym: 'UR_h', clause: 'Detailing', ref: `D${rThin}`, val: p1.thinSlabWarn ? 200 / d.h : 0, pass: !p1.thinSlabWarn }
   ], res.summary.pass, res.summary.maxUR, res.summary.governingCheck);
 
   const sheet2Xml = buildScheduleSheet(
     sheetNames[0],
-    ['Ref', 'h (mm)', 'Col', 'V (kN)', 'β', 'Veff', 'v0', 'v1', 'ΣAsv req', 'Max UR', 'Status'],
+    ['Ref', 'h (mm)', 'Col', 'V_SLS', 'β', 'Veff', 'v0', 'v1', 'ΣAsv req', 'Max UR', 'Status'],
     sh1 => [
       { f: `${sh1}!B${rRef}`, t: 'str', v: d.ref, s: S.TEXT_BOLD },
       { f: `${sh1}!D${rH}`, v: d.h, s: S.NUM0 },
@@ -1152,43 +1106,42 @@ function buildPunchingWorkbook(d, res, lang, S) {
   return { sheetNames, sheetsXml: [sb.toXml('portrait', true), sheet2Xml] };
 }
 
-// ==================== MODULE 6: PAD FOOTING (CL. 3.11) ====================
+// ==================== MODULE 6: PAD FOOTING (CL. 3.5 — 100% SLS WORKING LOADS) ====================
 function buildFootingWorkbook(d, res, lang, S) {
-  const sheetNames = lang === 'zh' ? ['獨立基礎計算書', '構件總表數據'] : ['Footing Calc Sheet', 'Schedule Data'];
-  const ctx = createSheetContext(lang, S, 'RC PAD FOOTING (Cl. 3.11)', '鋼筋混凝土獨立柱基 (Cl. 3.11)', d.ref);
-  const { sb, L, passWord, failWord, addStep, addSectionHeader, addStressBlockSteps, addVcSteps, finalizeSummary } = ctx;
-  const g = res.geometry, br = res.bearing, fl = res.flexure, sh1 = res.oneWayShear, pn = res.punching, dt = res.detailing;
+  const sheetNames = lang === 'zh' ? ['獨立基礎計算書(SLS)', '構件總表數據'] : ['Footing Calc (SLS)', 'Schedule Data'];
+  const ctx = createSheetContext(lang, S, 'RC PAD FOOTING (Cl. 3.5 — 100% SLS Working Loads)', '鋼筋混凝土獨立柱基 (Cl. 3.5 — 全 SLS 工作荷載)', d.ref);
+  const { sb, L, passWord, failWord, addStep, addSectionHeader, addTable31Steps, finalizeSummary } = ctx;
+  const g = res.geometry, m = res.material, br = res.bearing, fl = res.flexure, sh1 = res.oneWayShear, pn = res.punching, dt = res.detailing;
 
-  addSectionHeader('SECTION A. DESIGN INPUTS (BLUE CELLS = EDITABLE INPUTS)', 'A. 設計輸入參數 (藍色底格為可編輯輸入)');
-  const rFcu = addStep(L('Concrete Cube Strength', '混凝土強度'), 'f_cu', 'Concrete grade (C20–C60)', { v: d.fcu, s: S.INP_0 }, 'N/mm²');
-  const rFy = addStep(L('Rebar Yield Strength', '鋼筋屈服強度'), 'f_y', '460 (T) / 250 (R) ; f_yd = 0.87 × f_y', { v: d.fy, s: S.INP_0 }, 'N/mm²', { f: `0.87*D${sb.nextRowNum()}`, v: 0.87 * d.fy, s: S.NUM1 }, { v: 'f_yd', s: S.TEXT_C });
+  addSectionHeader('SECTION A. DESIGN INPUTS — UNFACTORED WORKING LOADS (SLS ONLY)', 'A. 設計輸入參數 — 全正常使用荷載 (SLS)');
+  const rFcu = addStep(L('Concrete Grade (Table 3.1)', '混凝土等級 (表 3.1)'), 'f_cu', 'Grades C20–C45', { v: d.fcu, s: S.INP_0 }, 'N/mm²');
+  const rWind = addStep(L('Wind Stress Factor (Cl. 3.1.6)', '風載係數 (Cl. 3.1.6)'), 'k_wind', '1.00 Gravity / 1.25 Wind', { v: d.windCase ? 1.25 : 1.0, s: S.INP_2 }, '—');
+  const rFy = addStep(L('Steel Grade (Table 3.2)', '鋼筋等級 (表 3.2)'), 'f_y', '460 (pst=230) / 250 (pst=140)', { v: d.fy, s: S.INP_0 }, 'N/mm²', { f: `MIN(250,D${rWind}*IF(D${sb.nextRowNum()}<=300,140,230))`, v: m.pst, s: S.NUM1_BOLD }, { v: 'p_st', s: S.TEXT_C });
   const rCov = addStep(L('Bottom Cover', '底面保護層'), 'c', '≥50 mm blinding / 75 mm earth', { v: d.cover, s: S.INP_0 }, 'mm');
   const rLx = addStep(L('Footing Length Lx & Width Ly', '基礎尺寸 Lx 與 Ly'), 'L_x', 'Area A = Lx × Ly', { v: d.Lx_m, s: S.INP_2 }, 'm', { v: d.Ly_m, s: S.INP_2 }, { v: 'Ly (Input)', s: S.TEXT_C });
-  const rH = addStep(L('Footing Depth h & Backfill Soil', '基礎厚度 h 與覆土深'), 'h', 'Concrete γ=24.0 (1987), Soil γ=19.0 kN/m³', { v: d.h, s: S.INP_0 }, 'mm', { v: d.soilDepth_m, s: S.INP_2 }, { v: 'h_soil (m)', s: S.TEXT_C });
+  const rH = addStep(L('Footing Depth h & Backfill Soil', '基礎厚度 h 與覆土深'), 'h', 'Concrete γ=24.0, Soil γ=19.0 kN/m³', { v: d.h, s: S.INP_0 }, 'mm', { v: d.soilDepth_m, s: S.INP_2 }, { v: 'h_soil (m)', s: S.TEXT_C });
   const rCol = addStep(L('Column Dimensions cx & cy', '柱截面尺寸 cx 與 cy'), 'c_x', 'Column size', { v: d.cx, s: S.INP_0 }, 'mm', { v: d.cy, s: S.INP_0 }, { v: 'c_y (Input)', s: S.TEXT_C });
   const rEcc = addStep(L('Column Center Offset ex / ey', '柱身偏心距 ex / ey'), 'e_xc', 'From footing center (+R/+T)', { v: d.eccentric ? d.ex_col_mm : 0, s: S.INP_0 }, 'mm', { v: d.eccentric ? d.ey_col_mm : 0, s: S.INP_0 }, { v: 'e_yc (mm)', s: S.TEXT_C });
   const rQall = addStep(L('Allowable Soil Bearing Capacity', '容許地基承載力'), 'q_allow', 'SLS bearing limit', { v: d.qAllow_kPa, s: S.INP_1 }, 'kPa');
-  const rNsls = addStep(L('SLS Column Axial N_sls', 'SLS 柱軸力'), 'N_SLS', 'Unfactored axial load', { v: d.Nsls_kN, s: S.INP_1 }, 'kN');
-  const rMsls = addStep(L('SLS Moments Mx_sls & My_sls', 'SLS 柱彎矩 Mx / My'), 'Mx_SLS', 'Unfactored moments', { v: d.Mxsls_kNm, s: S.INP_1 }, 'kNm', { v: d.Mysls_kNm, s: S.INP_1 }, { v: 'My_SLS', s: S.TEXT_C });
-  const rNuls = addStep(L('ULS Column Axial N_uls', 'ULS 設計軸力'), 'N_ULS', 'Factored axial load', { v: d.Nuls_kN, s: S.INP_1 }, 'kN');
-  const rMuls = addStep(L('ULS Moments Mx_uls & My_uls', 'ULS 設計彎矩 Mx / My'), 'Mx_ULS', 'Factored moments', { v: d.Mxuls_kNm, s: S.INP_1 }, 'kNm', { v: d.Myuls_kNm, s: S.INP_1 }, { v: 'My_ULS', s: S.TEXT_C });
+  const rNsls = addStep(L('Working Column Axial N (SLS)', '工作柱軸力 N (SLS)'), 'N_SLS', 'Unfactored axial load (all checks)', { v: d.Nsls_kN, s: S.INP_1 }, 'kN');
+  const rMsls = addStep(L('Working Column Moments Mx / My (SLS)', '工作柱彎矩 Mx / My (SLS)'), 'Mx_SLS', 'Unfactored moments (all checks)', { v: d.Mxsls_kNm, s: S.INP_1 }, 'kNm', { v: d.Mysls_kNm, s: S.INP_1 }, { v: 'My_SLS', s: S.TEXT_C });
   const rDiaX = addStep(L('Bottom X-Dir Bar Ø & Spacing', '底層 X 向配筋'), 'Ø_x', 'As,x = (πØ²/4)·(1000/s)', { v: d.diaX, s: S.INP_0 }, 'mm', { v: d.spacingX, s: S.INP_0 }, { v: 's_x (Input)', s: S.TEXT_C });
   const rDiaY = addStep(L('Bottom Y-Dir Bar Ø & Spacing', '底層 Y 向配筋'), 'Ø_y', 'As,y = (πØ²/4)·(1000/s)', { v: d.diaY, s: S.INP_0 }, 'mm', { v: d.spacingY, s: S.INP_0 }, { v: 's_y (Input)', s: S.TEXT_C });
 
   sb.addBlankRow(8);
   addSectionHeader('SECTION B. STEP-BY-STEP CALCULATIONS (100% LIVE EXCEL FORMULAS)', 'B. 逐條詳細規範計算步驟 (100% Excel 實時公式)');
-  const { rKp } = addStressBlockSteps(rFcu, d.fcu);
+  const { rPcb, rPv, rPba } = addTable31Steps(rFcu, rWind, m);
 
   const rAftg = addStep(L('Footing Area & Self-Weight', '基礎面積與自重覆土'), 'A_ftg', '= Lx·Ly ; W_self = (24.0·h/1000 + 19·h_s)·A', { f: `D${rLx}*F${rLx}`, v: d.Lx_m * d.Ly_m, s: S.NUM2 }, 'm²', { f: `(24*(D${rH}/1000)+19*F${rH})*D${sb.nextRowNum()}`, v: g.Wself_kN, s: S.NUM1 }, { v: 'W_self (kN)', s: S.TEXT_C });
   const rExC = addStep(L('Clamped Column Offsets (m)', '校核後柱偏心距 (m)'), 'ex_m', 'Clamped inside footing boundary', { f: `MAX(-MAX(0,(D${rLx}*1000-D${rCol})/2),MIN(MAX(0,(D${rLx}*1000-D${rCol})/2),D${rEcc}))/1000`, v: g.ex_mm / 1000, s: S.NUM3 }, 'm', { f: `MAX(-MAX(0,(F${rLx}*1000-F${rCol})/2),MIN(MAX(0,(F${rLx}*1000-F${rCol})/2),F${rEcc}))/1000`, v: g.ey_mm / 1000, s: S.NUM3 }, { v: 'ey_m (m)', s: S.TEXT_C });
   const rProjX = addStep(L('X Projections (Right / Left)', 'X 向懸臂伸出長 (右/左)'), 'a_xR', '= MAX(0, Lx/2 − ex − cx/2000)', { f: `MAX(0,D${rLx}/2-D${rExC}-D${rCol}/2000)`, v: g.aX_right, s: S.NUM2 }, 'm', { f: `MAX(0,D${rLx}/2+D${rExC}-D${rCol}/2000)`, v: g.aX_left, s: S.NUM2 }, { v: 'a_xL (m)', s: S.TEXT_C });
   const rProjY = addStep(L('Y Projections (Top / Bottom)', 'Y 向懸臂伸出長 (上/下)'), 'a_yT', '= MAX(0, Ly/2 − ey − cy/2000)', { f: `MAX(0,F${rLx}/2-F${rExC}-F${rCol}/2000)`, v: g.aY_top, s: S.NUM2 }, 'm', { f: `MAX(0,F${rLx}/2+F${rExC}-F${rCol}/2000)`, v: g.aY_bot, s: S.NUM2 }, { v: 'a_yB (m)', s: S.TEXT_C });
-  const rDx = addStep(L('Effective Depths dx / dy / d_avg', '有效高度 dx / dy'), 'd_x', 'dx = h−c−Øx/2 ; dy = h−c−Øx−Øy/2', { f: `D${rH}-D${rCov}-D${rDiaX}/2`, v: g.dx, s: S.NUM1 }, 'mm', { f: `D${rH}-D${rCov}-D${rDiaX}-D${rDiaY}/2`, v: g.dy, s: S.NUM1 }, { v: 'd_y (mm)', s: S.TEXT_C });
-  const rDavg = addStep(L('Average Effective Depth d_avg', '平均有效高度'), 'd_avg', '= (dx + dy) / 2', { f: `(D${rDx}+F${rDx})/2`, v: g.dAvg, s: S.NUM1_BOLD }, 'mm');
+  const rDx = addStep(L('Effective Depths dx / dy', '有效高度 dx / dy'), 'd_x', 'dx = h−c−Øx/2 ; dy = h−c−Øx−Øy/2', { f: `D${rH}-D${rCov}-D${rDiaX}/2`, v: g.dx, s: S.NUM1 }, 'mm', { f: `D${rH}-D${rCov}-D${rDiaX}-D${rDiaY}/2`, v: g.dy, s: S.NUM1 }, { v: 'd_y (mm)', s: S.TEXT_C });
+  const rDavg = addStep(L('Avg Depth d_avg & Shear Lever Arm la', '平均有效高度與抗剪內力臂'), 'd_avg', 'd_avg = (dx+dy)/2 ; la_avg = 0.87·d_avg', { f: `(D${rDx}+F${rDx})/2`, v: g.dAvg, s: S.NUM1 }, 'mm', { f: `0.87*D${sb.nextRowNum()}`, v: g.laAvg, s: S.NUM1_BOLD }, { v: 'la_avg (mm)', s: S.TEXT_C });
   const rAsProv = addStep(L('Provided Bottom Mesh As,x / As,y', '實配底層鋼筋面積'), 'As,x', '= (πØ²/4)·(1000/s)', { f: `(PI()*D${rDiaX}^2/4)*(1000/F${rDiaX})`, v: fl.flexX.AsProv, s: S.NUM0 }, 'mm²/m', { f: `(PI()*D${rDiaY}^2/4)*(1000/F${rDiaY})`, v: fl.flexY.AsProv, s: S.NUM0 }, { v: 'As,y', s: S.TEXT_C });
 
   // 1. SLS BEARING
-  sb.addMergedBanner(`1. ${L('SLS BEARING PRESSURE & UPLIFT CHECK', 'SLS 地基承載力與零拉力驗算')} — Cl. 3.11`, S.CHK_HDR, 7, 20);
+  sb.addMergedBanner(`1. ${L('SLS BEARING PRESSURE & UPLIFT CHECK', 'SLS 地基承載力與零拉力驗算')} — Cl. 3.5`, S.CHK_HDR, 7, 20);
   const rPtot = addStep(L('Total SLS Vertical Load P_tot', 'SLS 總豎向荷載'), 'P_tot', '= N_SLS + W_self', { f: `D${rNsls}+F${rAftg}`, v: d.Nsls_kN + g.Wself_kN, s: S.NUM1_BOLD }, 'kN');
   const rMtotS = addStep(L('Total SLS Moments about Centroid', '基礎形心處總 SLS 彎矩'), 'Mx_tot', '= Mx_SLS + N_SLS·ex_m', { f: `D${rMsls}+D${rNsls}*D${rExC}`, v: br.Mxtot_sls, s: S.NUM1 }, 'kNm', { f: `F${rMsls}+D${rNsls}*F${rExC}`, v: br.Mytot_sls, s: S.NUM1 }, { v: 'My_tot', s: S.TEXT_C });
   const rQavgS = addStep(L('SLS Average Pressure & Stress Shifts', '平均土壓與彎矩應力'), 'q_avg', 'q_avg = P/A ; Δqx = 6·Mx/(Ly·Lx²)', { f: `D${rPtot}/D${rAftg}`, v: br.qAvg_sls, s: S.NUM1 }, 'kPa', { f: `6*D${rMtotS}/(F${rLx}*D${rLx}^2)`, v: 0, s: S.NUM1 }, { v: 'Δqx (kPa)', s: S.TEXT_C });
@@ -1196,60 +1149,56 @@ function buildFootingWorkbook(d, res, lang, S) {
   const rQmaxS = addStep(L('Peak & Min SLS Bearing Pressure', '最大與最小 SLS 地基反力'), 'q_max', '= q_avg + |Δqx| + |Δqy| (Redist. if uniaxial uplift)', { f: `IF(D${rQavgS}-ABS(F${rQavgS})-ABS(D${rDqYS})<-0.05,IF(AND(ABS(F${rMtotS}/MAX(0.1,D${rPtot}))<0.005,ABS(D${rMtotS}/MAX(0.1,D${rPtot}))>D${rLx}/6),(2*D${rPtot})/(F${rLx}*MAX(0.2*D${rLx},3*(D${rLx}/2-ABS(D${rMtotS}/MAX(0.1,D${rPtot}))))),IF(AND(ABS(D${rMtotS}/MAX(0.1,D${rPtot}))<0.005,ABS(F${rMtotS}/MAX(0.1,D${rPtot}))>F${rLx}/6),(2*D${rPtot})/(D${rLx}*MAX(0.2*F${rLx},3*(F${rLx}/2-ABS(F${rMtotS}/MAX(0.1,D${rPtot}))))),D${rQavgS}+ABS(F${rQavgS})+ABS(D${rDqYS}))),D${rQavgS}+ABS(F${rQavgS})+ABS(D${rDqYS}))`, v: br.qMax_sls, s: S.NUM1_BOLD }, 'kPa', { f: `D${rQavgS}-ABS(F${rQavgS})-ABS(D${rDqYS})`, v: br.qMin_sls, s: S.NUM1 }, { f: `IF(F${sb.nextRowNum()}<-0.05,"UPLIFT","NO UPLIFT")`, t: 'str', v: br.hasUplift ? 'UPLIFT' : 'NO UPLIFT', s: br.hasUplift ? S.BADGE_FAIL : S.BADGE_PASS });
   const rUrBrg = addStep(L('SLS Bearing Utilization Ratio', '地基承載力應力比'), 'UR_brg', '= q_max / q_allow (and q_min ≥ 0)', { f: `IF(F${rQmaxS}<-0.05,MAX(1.01,D${rQmaxS}/MAX(1,D${rQall})),D${rQmaxS}/MAX(1,D${rQall}))`, v: br.hasUplift ? Math.max(1.01, br.ur) : br.ur, s: br.pass ? urStyle(S, br.ur) : S.UR_FAIL }, 'UR', { v: 1.0, s: S.NUM3 }, { f: `IF(D${sb.nextRowNum()}<=1,"${passWord}","${failWord}")`, t: 'str', v: br.pass ? passWord : failWord, s: br.pass ? S.BADGE_PASS : S.BADGE_FAIL });
 
-  // 2. ULS FLEXURE (4 FACES, K'=0.156, z with /0.9, Table 3.27 min steel)
-  sb.addMergedBanner(`2. ${L('ULS NET SOIL PRESSURE & 4-FACE FLEXURE', 'ULS 淨土反力與柱邊抗彎')} — Cl. 3.11.2 & Cl. 3.4.4.4`, S.CHK_HDR, 7, 20);
-  const rQu = addStep(L('ULS Net Soil Pressure qu,avg & Shifts', 'ULS 淨反力與傾斜分量'), 'q_u,avg', '= N_ULS / A ; Δqu_x = 6·Mx_u/(Ly·Lx²)', { f: `D${rNuls}/D${rAftg}`, v: d.Nuls_kN / (d.Lx_m * d.Ly_m), s: S.NUM1 }, 'kPa', { f: `6*(D${rMuls}+D${rNuls}*D${rExC})/(F${rLx}*D${rLx}^2)`, v: 0, s: S.NUM1 }, { v: 'Δqu_x', s: S.TEXT_C });
-  const rDquY = addStep(L('ULS Y-Direction Net Soil Shift', 'ULS Y 向反力傾斜'), 'Δqu_y', '= 6·(My_u + N_u·ey) / (Lx·Ly²)', { f: `6*(F${rMuls}+D${rNuls}*F${rExC})/(D${rLx}*F${rLx}^2)`, v: 0, s: S.NUM1 }, 'kPa');
-  const rMxF = addStep(L('Governing X-Face Cantilever Moment', 'X 向柱邊控制彎矩'), 'M_x', '= MAX(M_right, M_left) = (a²/6)·(q_face + 2·q_edge)', { f: `MAX((D${rProjX}^2/6)*(MAX(0,D${rQu}+(2*F${rQu}/D${rLx})*(D${rExC}+D${rCol}/2000))+2*MAX(0,D${rQu}+F${rQu})),(F${rProjX}^2/6)*(MAX(0,D${rQu}+(2*F${rQu}/D${rLx})*(D${rExC}-D${rCol}/2000))+2*MAX(0,D${rQu}-F${rQu})))`, v: fl.MxFace, s: S.NUM1_BOLD }, 'kNm/m');
-  const rMyF = addStep(L('Governing Y-Face Cantilever Moment', 'Y 向柱邊控制彎矩'), 'M_y', '= MAX(M_top, M_bot) = (a²/6)·(q_face + 2·q_edge)', { f: `MAX((D${rProjY}^2/6)*(MAX(0,D${rQu}+(2*D${rDquY}/F${rLx})*(F${rExC}+F${rCol}/2000))+2*MAX(0,D${rQu}+D${rDquY})),(F${rProjY}^2/6)*(MAX(0,D${rQu}+(2*D${rDquY}/F${rLx})*(F${rExC}-F${rCol}/2000))+2*MAX(0,D${rQu}-D${rDquY})))`, v: fl.MyFace, s: S.NUM1_BOLD }, 'kNm/m');
-  const rAsMin = addStep(L('Minimum Footing Steel (Table 3.27)', '基礎最小配筋 (表 3.27)'), 'As,min', '= IF(fy≤300, 0.24%, 0.13%) × 1000 × h', { f: `IF(D${rFy}<=300,0.0024,0.0013)*1000*D${rH}`, v: fl.AsMin, s: S.NUM0 }, 'mm²/m');
-  const rKx = addStep(L('X-Dir Moment Factor Kx & Steel As,x', 'X 向抗彎係數與配筋'), 'As,x', 'K = Mx/(1000·dx²·fcu) ; As = MAX(Mx/(fyd·z), As,min)', { f: `MAX((D${rMxF}*1000000)/(F${rFy}*MIN(0.95*D${rDx},D${rDx}*(0.5+SQRT(MAX(0.001,0.25-MIN((D${rMxF}*1000000)/(1000*D${rDx}^2*D${rFcu}),D${rKp})/0.9))))),D${rAsMin})`, v: fl.flexX.AsDesign, s: S.NUM0_BOLD }, 'mm²/m', { f: `(D${rMxF}*1000000)/(1000*D${rDx}^2*D${rFcu})`, v: fl.flexX.K, s: S.NUM4 }, { v: 'K_x', s: S.TEXT_C });
-  const rKy = addStep(L('Y-Dir Moment Factor Ky & Steel As,y', 'Y 向抗彎係數與配筋'), 'As,y', 'K = My/(1000·dy²·fcu) ; As = MAX(My/(fyd·z), As,min)', { f: `MAX((D${rMyF}*1000000)/(F${rFy}*MIN(0.95*F${rDx},F${rDx}*(0.5+SQRT(MAX(0.001,0.25-MIN((D${rMyF}*1000000)/(1000*F${rDx}^2*D${rFcu}),D${rKp})/0.9))))),D${rAsMin})`, v: fl.flexY.AsDesign, s: S.NUM0_BOLD }, 'mm²/m', { f: `(D${rMyF}*1000000)/(1000*F${rDx}^2*D${rFcu})`, v: fl.flexY.K, s: S.NUM4 }, { v: 'K_y', s: S.TEXT_C });
-  const rUrFlex = addStep(L('Governing ULS Flexure UR (X & Y)', '抗彎控制應力比'), 'UR_flex', '= MAX(UR_flexX, UR_flexY)', { f: `MAX(IF(F${rKx}>D${rKp},MAX(1.05,F${rKx}/D${rKp}),D${rKx}/MAX(1,D${rAsProv})),IF(F${rKy}>D${rKp},MAX(1.05,F${rKy}/D${rKp}),D${rKy}/MAX(1,F${rAsProv})))`, v: fl.ur, s: urStyle(S, fl.ur) }, 'UR', { v: 1.0, s: S.NUM3 }, { f: `IF(D${sb.nextRowNum()}<=1,"${passWord}","${failWord}")`, t: 'str', v: fl.pass ? passWord : failWord, s: fl.pass ? S.BADGE_PASS : S.BADGE_FAIL });
+  // 2. WORKING-LOAD 4-FACE FLEXURE (SLS NET PRESSURE)
+  sb.addMergedBanner(`2. ${L('WORKING-LOAD NET SOIL PRESSURE & 4-FACE FLEXURE (SLS)', 'SLS 淨土反力與柱邊抗彎')} — Cl. 3.5 & Cl. 3.1.3`, S.CHK_HDR, 7, 20);
+  const rQnet = addStep(L('Net Working Soil Pressure q_net,avg', '淨工作土反力 q_net,avg'), 'q_net', '= N_SLS / A (Same Δqx, Δqy from SLS moments)', { f: `D${rNsls}/D${rAftg}`, v: d.Nsls_kN / (d.Lx_m * d.Ly_m), s: S.NUM1 }, 'kPa');
+  const rMxF = addStep(L('Governing X-Face Working Moment', 'X 向柱邊工作彎矩'), 'M_x', '= MAX(M_right, M_left) = (a²/6)·(q_face + 2·q_edge)', { f: `MAX((D${rProjX}^2/6)*(MAX(0,D${rQnet}+(2*F${rQavgS}/D${rLx})*(D${rExC}+D${rCol}/2000))+2*MAX(0,D${rQnet}+F${rQavgS})),(F${rProjX}^2/6)*(MAX(0,D${rQnet}+(2*F${rQavgS}/D${rLx})*(D${rExC}-D${rCol}/2000))+2*MAX(0,D${rQnet}-F${rQavgS})))`, v: fl.MxFace, s: S.NUM1_BOLD }, 'kNm/m');
+  const rMyF = addStep(L('Governing Y-Face Working Moment', 'Y 向柱邊工作彎矩'), 'M_y', '= MAX(M_top, M_bot) = (a²/6)·(q_face + 2·q_edge)', { f: `MAX((D${rProjY}^2/6)*(MAX(0,D${rQnet}+(2*D${rDqYS}/F${rLx})*(F${rExC}+F${rCol}/2000))+2*MAX(0,D${rQnet}+D${rDqYS})),(F${rProjY}^2/6)*(MAX(0,D${rQnet}+(2*D${rDqYS}/F${rLx})*(F${rExC}-F${rCol}/2000))+2*MAX(0,D${rQnet}-D${rDqYS})))`, v: fl.MyFace, s: S.NUM1_BOLD }, 'kNm/m');
+  const rAsMin = addStep(L('Minimum Footing Steel (0.15% T / 0.25% R)', '基礎最小配筋'), 'As,min', '= IF(fy≤300, 0.25%, 0.15%) × 1000 × h', { f: `IF(D${rFy}<=300,0.0025,0.0015)*1000*D${rH}`, v: fl.AsMin, s: S.NUM0 }, 'mm²/m');
+  const rLax = addStep(L('X-Dir Factor Kx & Lever Arm la_x', 'X 向係數 Kx 與內力臂 la_x'), 'K_x', 'K = Mx/(pcb·1000·dx²) ≤ 0.25', { f: `(D${rMxF}*1000000)/(D${rPcb}*1000*D${rDx}^2)`, v: fl.flexX.K, s: S.NUM4 }, '—', { f: `MIN(0.95*D${rDx},D${rDx}*(0.5+SQRT(MAX(0.001,0.25-0.75*MIN(D${sb.nextRowNum()},0.25)))))`, v: fl.flexX.z, s: S.NUM1 }, { v: 'la_x (mm)', s: S.TEXT_C });
+  const rLay = addStep(L('Y-Dir Factor Ky & Lever Arm la_y', 'Y 向係數 Ky 與內力臂 la_y'), 'K_y', 'K = My/(pcb·1000·dy²) ≤ 0.25', { f: `(D${rMyF}*1000000)/(D${rPcb}*1000*F${rDx}^2)`, v: fl.flexY.K, s: S.NUM4 }, '—', { f: `MIN(0.95*F${rDx},F${rDx}*(0.5+SQRT(MAX(0.001,0.25-0.75*MIN(D${sb.nextRowNum()},0.25)))))`, v: fl.flexY.z, s: S.NUM1 }, { v: 'la_y (mm)', s: S.TEXT_C });
+  const rAsDesXY = addStep(L('Required Bottom Steel As,x & As,y', 'X 與 Y 向設計配筋面積'), 'As,x', '= MAX(M·10⁶/(p_st·la), As,min)', { f: `MAX((D${rMxF}*1000000)/(F${rFy}*F${rLax}),D${rAsMin})`, v: fl.flexX.AsDesign, s: S.NUM0_BOLD }, 'mm²/m', { f: `MAX((D${rMyF}*1000000)/(F${rFy}*F${rLay}),D${rAsMin})`, v: fl.flexY.AsDesign, s: S.NUM0_BOLD }, { v: 'As,y', s: S.TEXT_C });
+  const rUrFlex = addStep(L('Governing Flexure UR (X & Y)', '抗彎控制應力比'), 'UR_flex', '= MAX(UR_flexX, UR_flexY)', { f: `MAX(IF(D${rLax}>0.25,MAX(1.05,D${rLax}/0.25),D${rAsDesXY}/MAX(1,D${rAsProv})),IF(D${rLay}>0.25,MAX(1.05,D${rLay}/0.25),F${rAsDesXY}/MAX(1,F${rAsProv})))`, v: fl.ur, s: urStyle(S, fl.ur) }, 'UR', { v: 1.0, s: S.NUM3 }, { f: `IF(D${sb.nextRowNum()}<=1,"${passWord}","${failWord}")`, t: 'str', v: fl.pass ? passWord : failWord, s: fl.pass ? S.BADGE_PASS : S.BADGE_FAIL });
 
-  // 3. ONE-WAY SHEAR AT 1.0d (Table 3.9 depth factor >= 0.67)
-  sb.addMergedBanner(`3. ${L('ONE-WAY BEAM SHEAR AT 1.0d FROM COLUMN FACES', '1.0d 處單向抗剪驗算')} — Cl. 3.11.3.3 & Table 3.9`, S.CHK_HDR, 7, 20);
-  const rV1x = addStep(L('Governing X-Dir Shear V1x & Stress v1x', 'X 向 1.0d 剪力與應力'), 'v_1x', '= MAX(V_R, V_L) / dx', { f: `(MAX(IF(D${rProjX}>D${rDx}/1000,0.5*(MAX(0,D${rQu}+(2*F${rQu}/D${rLx})*(D${rExC}+D${rCol}/2000+D${rDx}/1000))+MAX(0,D${rQu}+F${rQu}))*(D${rProjX}-D${rDx}/1000),0),IF(F${rProjX}>D${rDx}/1000,0.5*(MAX(0,D${rQu}+(2*F${rQu}/D${rLx})*(D${rExC}-D${rCol}/2000-D${rDx}/1000))+MAX(0,D${rQu}-F${rQu}))*(F${rProjX}-D${rDx}/1000),0))*1000)/(1000*D${rDx})`, v: sh1.v1x, s: S.NUM3_BOLD }, 'N/mm²');
-  const vcX = addVcSteps('1-Way X', `D${rAsProv}`, '1000', `D${rDx}`, rFcu, { rhoPct: Math.max(0.15, Math.min(3, 100 * fl.flexX.AsProv / (1000 * g.dx))), depthFactor: Math.max(0.67, Math.pow(400 / Math.max(50, g.dx), 0.25)), fcuFactor: Math.pow(Math.min(40, Math.max(20, d.fcu)) / 25, 1 / 3), vc: sh1.vcX }, false);
-  const rV1y = addStep(L('Governing Y-Dir Shear V1y & Stress v1y', 'Y 向 1.0d 剪力與應力'), 'v_1y', '= MAX(V_T, V_B) / dy', { f: `(MAX(IF(D${rProjY}>F${rDx}/1000,0.5*(MAX(0,D${rQu}+(2*D${rDquY}/F${rLx})*(F${rExC}+F${rCol}/2000+F${rDx}/1000))+MAX(0,D${rQu}+D${rDquY}))*(D${rProjY}-F${rDx}/1000),0),IF(F${rProjY}>F${rDx}/1000,0.5*(MAX(0,D${rQu}+(2*D${rDquY}/F${rLx})*(F${rExC}-F${rCol}/2000-F${rDx}/1000))+MAX(0,D${rQu}-D${rDquY}))*(F${rProjY}-F${rDx}/1000),0))*1000)/(1000*F${rDx})`, v: sh1.v1y, s: S.NUM3_BOLD }, 'N/mm²');
-  const vcY = addVcSteps('1-Way Y', `F${rAsProv}`, '1000', `F${rDx}`, rFcu, { rhoPct: Math.max(0.15, Math.min(3, 100 * fl.flexY.AsProv / (1000 * g.dy))), depthFactor: Math.max(0.67, Math.pow(400 / Math.max(50, g.dy), 0.25)), fcuFactor: Math.pow(Math.min(40, Math.max(20, d.fcu)) / 25, 1 / 3), vc: sh1.vcY }, false);
-  const rUr1W = addStep(L('One-Way Shear Utilization Ratio', '單向抗剪應力比'), 'UR_1w', '= MAX(v_1x/vc,x, v_1y/vc,y)', { f: `MAX(D${rV1x}/D${vcX.rVc},D${rV1y}/D${vcY.rVc})`, v: sh1.ur, s: urStyle(S, sh1.ur) }, 'UR', { v: 1.0, s: S.NUM3 }, { f: `IF(D${sb.nextRowNum()}<=1,"${passWord}","${failWord}")`, t: 'str', v: sh1.pass ? passWord : failWord, s: sh1.pass ? S.BADGE_PASS : S.BADGE_FAIL });
+  // 3. ONE-WAY SHEAR AT 1.0d (vs Table 3.1 pv)
+  sb.addMergedBanner(`3. ${L('ONE-WAY WORKING SHEAR AT 1.0d (vs Table 3.1 pv)', '1.0d 處工作單向抗剪 (表 3.1 pv)')} — Cl. 3.5`, S.CHK_HDR, 7, 20);
+  const rV1x = addStep(L('X-Dir & Y-Dir 1.0d Shear Stress v1x / v1y', 'X 與 Y 向 1.0d 工作剪應力'), 'v_1x', '= MAX(V_R, V_L) / la_x ≤ p_v', { f: `(MAX(IF(D${rProjX}>D${rDx}/1000,0.5*(MAX(0,D${rQnet}+(2*F${rQavgS}/D${rLx})*(D${rExC}+D${rCol}/2000+D${rDx}/1000))+MAX(0,D${rQnet}+F${rQavgS}))*(D${rProjX}-D${rDx}/1000),0),IF(F${rProjX}>D${rDx}/1000,0.5*(MAX(0,D${rQnet}+(2*F${rQavgS}/D${rLx})*(D${rExC}-D${rCol}/2000-D${rDx}/1000))+MAX(0,D${rQnet}-F${rQavgS}))*(F${rProjX}-D${rDx}/1000),0))*1000)/(1000*F${rLax})`, v: sh1.v1x, s: S.NUM3_BOLD }, 'N/mm²', { f: `(MAX(IF(D${rProjY}>F${rDx}/1000,0.5*(MAX(0,D${rQnet}+(2*D${rDqYS}/F${rLx})*(F${rExC}+F${rCol}/2000+F${rDx}/1000))+MAX(0,D${rQnet}+D${rDqYS}))*(D${rProjY}-F${rDx}/1000),0),IF(F${rProjY}>F${rDx}/1000,0.5*(MAX(0,D${rQnet}+(2*D${rDqYS}/F${rLx})*(F${rExC}-F${rCol}/2000-F${rDx}/1000))+MAX(0,D${rQnet}-D${rDqYS}))*(F${rProjY}-F${rDx}/1000),0))*1000)/(1000*F${rLay})`, v: sh1.v1y, s: S.NUM3_BOLD }, { v: 'v_1y (MPa)', s: S.TEXT_C });
+  const rUr1W = addStep(L('One-Way Shear Utilization Ratio', '單向抗剪應力比'), 'UR_1w', '= MAX(v_1x/pv, v_1y/pv)', { f: `MAX(D${rV1x}/D${rPv},F${rV1x}/D${rPv})`, v: sh1.ur, s: urStyle(S, sh1.ur) }, 'UR', { v: 1.0, s: S.NUM3 }, { f: `IF(D${sb.nextRowNum()}<=1,"${passWord}","${failWord}")`, t: 'str', v: sh1.pass ? passWord : failWord, s: sh1.pass ? S.BADGE_PASS : S.BADGE_FAIL });
 
-  // 4. TWO-WAY PUNCHING SHEAR (vmax <= 5.0 MPa)
-  sb.addMergedBanner(`4. ${L('TWO-WAY PUNCHING SHEAR (FACE u₀ & CLIPPED 1.5d u₁)', '雙向沖切驗算 (柱面與 1.5d 周界)')} — Cl. 3.11.3.4 & Cl. 3.7.7`, S.CHK_HDR, 7, 20);
-  const rU0 = addStep(L('Column Face Perimeter u₀ & Stress v₀', '柱面周界 u₀ 與剪應力 v₀'), 'v₀', '= (N_ULS·1000) / (u₀ · d_avg) ≤ MIN(0.8·√fcu, 5.0)', { f: `(D${rNuls}*1000)/(MAX(D${rCol}+F${rCol},IF(D${rProjX}<0.005,0,F${rCol})+IF(F${rProjX}<0.005,0,F${rCol})+IF(D${rProjY}<0.005,0,D${rCol})+IF(F${rProjY}<0.005,0,D${rCol}))*D${rDavg})`, v: pn.v0, s: S.NUM3_BOLD }, 'N/mm²', { f: `MIN(0.8*SQRT(D${rFcu}),5)`, v: pn.vMax, s: S.NUM2 }, { v: 'v_max', s: S.TEXT_C });
-  const rClipX = addStep(L('Clipped 1.5d Box X Bounds (mm)', '1.5d 沖切框 X 界線'), 'X_L / R', 'Clipped to [-Lx/2, +Lx/2]', { f: `MAX(-D${rLx}*500,D${rExC}*1000-D${rCol}/2-1.5*D${rDavg})`, v: pn.clipBox.clipXL, s: S.NUM0 }, 'mm', { f: `MIN(D${rLx}*500,D${rExC}*1000+D${rCol}/2+1.5*D${rDavg})`, v: pn.clipBox.clipXR, s: S.NUM0 }, { v: 'clip_XR', s: S.TEXT_C });
-  const rClipY = addStep(L('Clipped 1.5d Box Y Bounds (mm)', '1.5d 沖切框 Y 界線'), 'Y_B / T', 'Clipped to [-Ly/2, +Ly/2]', { f: `MAX(-F${rLx}*500,F${rExC}*1000-F${rCol}/2-1.5*D${rDavg})`, v: pn.clipBox.clipYB, s: S.NUM0 }, 'mm', { f: `MIN(F${rLx}*500,F${rExC}*1000+F${rCol}/2+1.5*D${rDavg})`, v: pn.clipBox.clipYT, s: S.NUM0 }, { v: 'clip_YT', s: S.TEXT_C });
-  const rU1 = addStep(L('Active 1.5d Perimeter u₁ & Area A_in', '有效 1.5d 周界與扣除面積'), 'u₁', 'Sums active interior sides only', { f: `IF(D${rExC}*1000-D${rCol}/2-1.5*D${rDavg}>-D${rLx}*500+1,MAX(0,F${rClipY}-D${rClipY}),0)+IF(D${rExC}*1000+D${rCol}/2+1.5*D${rDavg}<D${rLx}*500-1,MAX(0,F${rClipY}-D${rClipY}),0)+IF(F${rExC}*1000-F${rCol}/2-1.5*D${rDavg}>-F${rLx}*500+1,MAX(0,F${rClipX}-D${rClipX}),0)+IF(F${rExC}*1000+F${rCol}/2+1.5*D${rDavg}<F${rLx}*500-1,MAX(0,F${rClipX}-D${rClipX}),0)`, v: pn.u1, s: S.NUM0_BOLD }, 'mm', { f: `(MAX(0,F${rClipX}-D${rClipX})/1000)*(MAX(0,F${rClipY}-D${rClipY})/1000)`, v: pn.A_inside_m2, s: S.NUM2 }, { v: 'A_in (m²)', s: S.TEXT_C });
-  const rVp = addStep(L('Net Punching Load V_punch & Stress v₁', '淨沖切力與 1.5d 剪應力'), 'V_p', '= MAX(0, N_ULS − q_u,clip·A_in) ; v₁ = V_p/(u₁·d_avg)', { f: `IF(D${rU1}<1,0,MAX(0,D${rNuls}-MAX(0,D${rQu}+(2*F${rQu}/D${rLx})*((D${rClipX}+F${rClipX})/2000)+(2*D${rDquY}/F${rLx})*((D${rClipY}+F${rClipY})/2000))*F${rU1}))`, v: pn.Vpunch_kN, s: S.NUM1 }, 'kN', { f: `IF(D${rU1}<1,0,(D${sb.nextRowNum()}*1000)/(D${rU1}*D${rDavg}))`, v: pn.v1, s: S.NUM3_BOLD }, { v: 'v₁ (MPa)', s: S.TEXT_C });
-  const vcP = addVcSteps('Punch', `SQRT(D${rAsProv}*F${rAsProv})`, '1000', `D${rDavg}`, rFcu, { rhoPct: Math.max(0.15, Math.min(3, 100 * Math.sqrt(fl.flexX.AsProv * fl.flexY.AsProv) / (1000 * g.dAvg))), depthFactor: Math.max(0.67, Math.pow(400 / Math.max(50, g.dAvg), 0.25)), fcuFactor: Math.pow(Math.min(40, Math.max(20, d.fcu)) / 25, 1 / 3), vc: pn.vcPunch }, false);
-  const rUrPn = addStep(L('Punching Shear Utilization Ratio', '雙向沖切應力比'), 'UR_pn', '= MAX(v₀/vmax, v₁/vc,punch)', { f: `MAX(D${rU0}/F${rU0},IF(D${rU1}<1,0,F${rVp}/D${vcP.rVc}))`, v: pn.ur, s: urStyle(S, pn.ur) }, 'UR', { v: 1.0, s: S.NUM3 }, { f: `IF(D${sb.nextRowNum()}<=1,"${passWord}","${failWord}")`, t: 'str', v: pn.pass ? passWord : failWord, s: pn.pass ? S.BADGE_PASS : S.BADGE_FAIL });
+  // 4. TWO-WAY PUNCHING SHEAR (FACE u0 <= 4*pv & CLIPPED h/2 PERIMETER u1 <= pv)
+  sb.addMergedBanner(`4. ${L('TWO-WAY PUNCHING SHEAR (FACE u₀ & CLIPPED h/2 u₁)', '雙向工作沖切驗算 (柱面與 h/2 周界)')} — Cl. 3.5 & Cl. 3.7.6`, S.CHK_HDR, 7, 20);
+  const rU0 = addStep(L('Column Face Stress v₀ vs 4·pv', '柱面剪應力 v₀ 與 4·pv'), 'v₀', '= (N_SLS·1000) / (u₀ · la_avg) ≤ 4·p_v', { f: `(D${rNsls}*1000)/(MAX(D${rCol}+F${rCol},IF(D${rProjX}<0.005,0,F${rCol})+IF(F${rProjX}<0.005,0,F${rCol})+IF(D${rProjY}<0.005,0,D${rCol})+IF(F${rProjY}<0.005,0,D${rCol}))*F${rDavg})`, v: pn.v0, s: S.NUM3_BOLD }, 'N/mm²', { f: `F${rPba}`, v: pn.vMax, s: S.NUM2 }, { v: '4·p_v', s: S.TEXT_C });
+  const rClipX = addStep(L('Clipped h/2 Box X Bounds (mm)', 'h/2 沖切框 X 界線'), 'X_L / R', 'Clipped to [-Lx/2, +Lx/2]', { f: `MAX(-D${rLx}*500,D${rExC}*1000-D${rCol}/2-0.5*D${rH})`, v: pn.clipBox.clipXL, s: S.NUM0 }, 'mm', { f: `MIN(D${rLx}*500,D${rExC}*1000+D${rCol}/2+0.5*D${rH})`, v: pn.clipBox.clipXR, s: S.NUM0 }, { v: 'clip_XR', s: S.TEXT_C });
+  const rClipY = addStep(L('Clipped h/2 Box Y Bounds (mm)', 'h/2 沖切框 Y 界線'), 'Y_B / T', 'Clipped to [-Ly/2, +Ly/2]', { f: `MAX(-F${rLx}*500,F${rExC}*1000-F${rCol}/2-0.5*D${rH})`, v: pn.clipBox.clipYB, s: S.NUM0 }, 'mm', { f: `MIN(F${rLx}*500,F${rExC}*1000+F${rCol}/2+0.5*D${rH})`, v: pn.clipBox.clipYT, s: S.NUM0 }, { v: 'clip_YT', s: S.TEXT_C });
+  const rU1 = addStep(L('Active h/2 Perimeter u₁ & Area A_in', '有效 h/2 周界與扣除面積'), 'u₁', 'Sums active interior sides only', { f: `IF(D${rExC}*1000-D${rCol}/2-0.5*D${rH}>-D${rLx}*500+1,MAX(0,F${rClipY}-D${rClipY}),0)+IF(D${rExC}*1000+D${rCol}/2+0.5*D${rH}<D${rLx}*500-1,MAX(0,F${rClipY}-D${rClipY}),0)+IF(F${rExC}*1000-F${rCol}/2-0.5*D${rH}>-F${rLx}*500+1,MAX(0,F${rClipX}-D${rClipX}),0)+IF(F${rExC}*1000+F${rCol}/2+0.5*D${rH}<F${rLx}*500-1,MAX(0,F${rClipX}-D${rClipX}),0)`, v: pn.u1, s: S.NUM0_BOLD }, 'mm', { f: `(MAX(0,F${rClipX}-D${rClipX})/1000)*(MAX(0,F${rClipY}-D${rClipY})/1000)`, v: pn.A_inside_m2, s: S.NUM2 }, { v: 'A_in (m²)', s: S.TEXT_C });
+  const rVp = addStep(L('Net Working Punching V_p & Stress v₁', '淨工作沖切力與 h/2 剪應力'), 'V_p', '= MAX(0, N_SLS − q_net,clip·A_in) ; v₁ = V_p/(u₁·la_avg)', { f: `IF(D${rU1}<1,0,MAX(0,D${rNsls}-MAX(0,D${rQnet}+(2*F${rQavgS}/D${rLx})*((D${rClipX}+F${rClipX})/2000)+(2*D${rDqYS}/F${rLx})*((D${rClipY}+F${rClipY})/2000))*F${rU1}))`, v: pn.Vpunch_kN, s: S.NUM1 }, 'kN', { f: `IF(D${rU1}<1,0,(D${sb.nextRowNum()}*1000)/(D${rU1}*F${rDavg}))`, v: pn.v1, s: S.NUM3_BOLD }, { v: 'v₁ (MPa)', s: S.TEXT_C });
+  const rUrPn = addStep(L('Punching Shear Utilization Ratio', '雙向沖切應力比'), 'UR_pn', '= MAX(v₀/(4·pv), v₁/pv)', { f: `MAX(D${rU0}/F${rU0},IF(D${rU1}<1,0,F${rVp}/D${rPv}))`, v: pn.ur, s: urStyle(S, pn.ur) }, 'UR', { v: 1.0, s: S.NUM3 }, { f: `IF(D${sb.nextRowNum()}<=1,"${passWord}","${failWord}")`, t: 'str', v: pn.pass ? passWord : failWord, s: pn.pass ? S.BADGE_PASS : S.BADGE_FAIL });
 
-  // 5. DETAILING & ANCHORAGE (Table 3.28)
-  sb.addMergedBanner(`5. ${L('SPACING & TENSION ANCHORAGE', '間距與錨固長度')} — Table 3.28 & Cl. 3.12.11`, S.CHK_HDR, 7, 20);
-  const rAnch = addStep(L('Tension Anchorage Length l_bd (X / Y)', '受拉錨固長度 l_bd (表 3.28)'), 'l_bd,x', '= ROUND(0.87·fy·Ø / (4·β·√fcu), 0) (β=0.50 T / 0.28 R)', { f: `ROUND((0.87*D${rFy}*D${rDiaX})/(4*IF(D${rFy}<=300,0.28,0.5)*SQRT(D${rFcu})),0)`, v: dt.lbdX_mm, s: S.NUM0 }, 'mm', { f: `ROUND((0.87*D${rFy}*D${rDiaY})/(4*IF(D${rFy}<=300,0.28,0.5)*SQRT(D${rFcu})),0)`, v: dt.lbdY_mm, s: S.NUM0 }, { v: 'l_bd,y (mm)', s: S.TEXT_C });
+  // 5. DETAILING & BOND ANCHORAGE
+  sb.addMergedBanner(`5. ${L('SPACING & BOND ANCHORAGE', '間距與錨固長度')} — Table 3.1 pba`, S.CHK_HDR, 7, 20);
+  const rAnch = addStep(L('Tension Anchorage Length l_bd (X / Y)', '受拉錨固長度 l_bd (表 3.1)'), 'l_bd,x', '= ROUND(p_st·Ø / (4·p_ba·IF(fy≤300,1,1.4)), 0)', { f: `ROUND((F${rFy}*D${rDiaX})/(4*D${rPba}*IF(D${rFy}<=300,1,1.4)),0)`, v: dt.lbdX_mm, s: S.NUM0 }, 'mm', { f: `ROUND((F${rFy}*D${rDiaY})/(4*D${rPba}*IF(D${rFy}<=300,1,1.4)),0)`, v: dt.lbdY_mm, s: S.NUM0 }, { v: 'l_bd,y (mm)', s: S.TEXT_C });
   void rAnch;
   const urFtgSpCached = dt.pass ? +Math.min(0.95, Math.max(d.spacingX, d.spacingY) / dt.maxSp).toFixed(3) : 1.05;
   const rUrSp = addStep(L('Bar Spacing Limit Check (≤ 300 mm)', '鋼筋間距限值驗算'), 'UR_sp', 's_max = MIN(3·d_avg, 300)', { f: `IF(AND(F${rDiaX}<=MIN(3*D${rDavg},300),F${rDiaY}<=MIN(3*D${rDavg},300)),MIN(0.95,MAX(F${rDiaX},F${rDiaY})/MIN(3*D${rDavg},300)),1.05)`, v: urFtgSpCached, s: dt.pass ? S.UR_PASS : S.UR_FAIL }, 'UR', { v: 1.0, s: S.NUM3 }, { f: `IF(D${sb.nextRowNum()}<=1,"${passWord}","${failWord}")`, t: 'str', v: dt.pass ? passWord : failWord, s: dt.pass ? S.BADGE_PASS : S.BADGE_FAIL });
 
   const { rRef, rTotal } = finalizeSummary([
-    { name: L('SLS Bearing Pressure & Uplift', 'SLS 地基承載力'), sym: 'UR_brg', clause: 'Cl. 3.11', ref: `D${rUrBrg}`, val: br.hasUplift ? Math.max(1.01, br.ur) : br.ur, pass: br.pass },
-    { name: L('ULS Flexure X & Y', 'ULS 雙向抗彎'), sym: 'UR_flex', clause: 'Cl. 3.11.2 / 3.4.4.4', ref: `D${rUrFlex}`, val: fl.ur, pass: fl.pass },
-    { name: L('One-Way Shear (1.0d)', '1.0d 單向抗剪'), sym: 'UR_1w', clause: 'Cl. 3.11.3.3 / Tbl 3.9', ref: `D${rUr1W}`, val: sh1.ur, pass: sh1.pass },
-    { name: L('Punching Shear (Face & 1.5d)', '雙向沖切剪力'), sym: 'UR_pn', clause: 'Cl. 3.11.3.4 / 3.7.7', ref: `D${rUrPn}`, val: pn.ur, pass: pn.pass },
-    { name: L('Bar Spacing Limit', '鋼筋間距限值'), sym: 'UR_sp', clause: 'Cl. 3.12.11', ref: `D${rUrSp}`, val: urFtgSpCached, pass: dt.pass }
+    { name: L('SLS Bearing Pressure & Uplift', 'SLS 地基承載力'), sym: 'UR_brg', clause: 'Cl. 3.5', ref: `D${rUrBrg}`, val: br.hasUplift ? Math.max(1.01, br.ur) : br.ur, pass: br.pass },
+    { name: L('Working-Load Flexure X & Y (SLS)', 'SLS 雙向抗彎'), sym: 'UR_flex', clause: 'Cl. 3.5 / 3.1.3', ref: `D${rUrFlex}`, val: fl.ur, pass: fl.pass },
+    { name: L('One-Way Shear (1.0d)', '1.0d 單向抗剪'), sym: 'UR_1w', clause: 'Table 3.1 pv', ref: `D${rUr1W}`, val: sh1.ur, pass: sh1.pass },
+    { name: L('Punching Shear (Face & h/2)', '雙向沖切剪力 (h/2)'), sym: 'UR_pn', clause: 'Cl. 3.5 / 3.7.6', ref: `D${rUrPn}`, val: pn.ur, pass: pn.pass },
+    { name: L('Bar Spacing Limit', '鋼筋間距限值'), sym: 'UR_sp', clause: 'Detailing', ref: `D${rUrSp}`, val: urFtgSpCached, pass: dt.pass }
   ], res.summary.pass, res.summary.maxUR, res.summary.governingCheck);
 
   const sheet2Xml = buildScheduleSheet(
     sheetNames[0],
-    ['Ref', 'Lx×Ly×h', 'fcu', 'qmax', 'Mx', 'As,x req', 'v1x', 'v1_pn', 'Max UR', 'Status'],
+    ['Ref', 'Lx×Ly×h', 'fcu', 'qmax', 'Mx_SLS', 'As,x req', 'v1x', 'v1_pn', 'Max UR', 'Status'],
     sh1Ref => [
       { f: `${sh1Ref}!B${rRef}`, t: 'str', v: d.ref, s: S.TEXT_BOLD },
       { f: `${sh1Ref}!D${rLx}&"x"&${sh1Ref}!F${rLx}&"x"&${sh1Ref}!D${rH}`, t: 'str', v: `${d.Lx_m}x${d.Ly_m}x${d.h}`, s: S.TEXT_C },
       { f: `${sh1Ref}!D${rFcu}`, v: d.fcu, s: S.NUM0 },
       { f: `${sh1Ref}!D${rQmaxS}`, v: br.qMax_sls, s: S.NUM1 },
       { f: `${sh1Ref}!D${rMxF}`, v: fl.MxFace, s: S.NUM1 },
-      { f: `${sh1Ref}!D${rKx}`, v: fl.flexX.AsDesign, s: S.NUM0 },
+      { f: `${sh1Ref}!D${rAsDesXY}`, v: fl.flexX.AsDesign, s: S.NUM0 },
       { f: `${sh1Ref}!D${rV1x}`, v: sh1.v1x, s: S.NUM3 },
       { f: `${sh1Ref}!F${rVp}`, v: pn.v1, s: S.NUM3 },
       { f: `${sh1Ref}!D${rTotal}`, v: res.summary.maxUR, s: urStyle(S, res.summary.maxUR) },
@@ -1260,84 +1209,83 @@ function buildFootingWorkbook(d, res, lang, S) {
   return { sheetNames, sheetsXml: [sb.toXml('portrait', true), sheet2Xml] };
 }
 
-// ==================== MODULE 7: RC STAIRCASE (CL. 3.10) ====================
+// ==================== MODULE 7: RC STAIRCASE (SLS WORKING LOADS) ====================
 function buildStairWorkbook(d, res, lang, S) {
-  const sheetNames = lang === 'zh' ? ['樓梯設計計算書', '構件總表數據'] : ['Stair Calc Sheet', 'Schedule Data'];
-  const ctx = createSheetContext(lang, S, 'RC WAIST-SLAB STAIRCASE (Cl. 3.10)', '鋼筋混凝土板式樓梯 (Cl. 3.10)', d.ref);
-  const { sb, L, passWord, failWord, addStep, addSectionHeader, addStressBlockSteps, addVcSteps, finalizeSummary } = ctx;
-  const g = res.geometry, ld = res.loading, fl = res.flexure, sh = res.shear, df = res.deflection, dt = res.detailing;
+  const sheetNames = lang === 'zh' ? ['樓梯設計計算書(SLS)', '構件總表數據'] : ['Stair Calc (SLS)', 'Schedule Data'];
+  const ctx = createSheetContext(lang, S, 'RC WAIST-SLAB STAIRCASE (SLS Working Loads)', '鋼筋混凝土板式樓梯 (SLS 工作荷載)', d.ref);
+  const { sb, L, passWord, failWord, addStep, addSectionHeader, addTable31Steps, finalizeSummary } = ctx;
+  const g = res.geometry, m = res.material, ld = res.loading, fl = res.flexure, sh = res.shear, df = res.deflection, dt = res.detailing;
   const isCont = d.support === 'continuous';
 
-  addSectionHeader('SECTION A. DESIGN INPUTS (BLUE CELLS = EDITABLE INPUTS)', 'A. 設計輸入參數 (藍色底格為可編輯輸入)');
-  const rFcu = addStep(L('Concrete Cube Strength', '混凝土強度'), 'f_cu', 'Concrete grade (C20–C60)', { v: d.fcu, s: S.INP_0 }, 'N/mm²');
-  const rFy = addStep(L('Rebar Yield Strength', '鋼筋屈服強度'), 'f_y', '460 (T) / 250 (R) ; f_yd = 0.87 × f_y', { v: d.fy, s: S.INP_0 }, 'N/mm²', { f: `0.87*D${sb.nextRowNum()}`, v: 0.87 * d.fy, s: S.NUM1 }, { v: 'f_yd', s: S.TEXT_C });
+  addSectionHeader('SECTION A. DESIGN INPUTS — UNFACTORED WORKING LOADS (SLS)', 'A. 設計輸入參數 — 正常使用荷載 (SLS)');
+  const rFcu = addStep(L('Concrete Grade (Table 3.1)', '混凝土等級 (表 3.1)'), 'f_cu', 'Grades C20–C45', { v: d.fcu, s: S.INP_0 }, 'N/mm²');
+  const rWind = addStep(L('Wind Stress Factor (Cl. 3.1.6)', '風載係數 (Cl. 3.1.6)'), 'k_wind', '1.00 Gravity / 1.25 Wind', { v: d.windCase ? 1.25 : 1.0, s: S.INP_2 }, '—');
+  const rFy = addStep(L('Steel Grade (Table 3.2)', '鋼筋等級 (表 3.2)'), 'f_y', '460 (pst=230) / 250 (pst=140)', { v: d.fy, s: S.INP_0 }, 'N/mm²', { f: `MIN(250,D${rWind}*IF(D${sb.nextRowNum()}<=300,140,230))`, v: m.pst, s: S.NUM1_BOLD }, { v: 'p_st', s: S.TEXT_C });
   const rCov = addStep(L('Nominal Cover', '保護層厚度'), 'c', 'Cover to main steel', { v: d.cover, s: S.INP_0 }, 'mm');
   const rHw = addStep(L('Waist Slab Thickness hw', '梯段腰板厚度'), 'h_w', 'Perpendicular to slope', { v: d.hw, s: S.INP_0 }, 'mm');
   const rRiser = addStep(L('Riser R & Going G', '踏步高 R 與踏步寬 G'), 'R', 'Ergonomic 2R + G', { v: d.riser, s: S.INP_0 }, 'mm', { v: d.going, s: S.INP_0 }, { v: 'G (Input)', s: S.TEXT_C });
-  const rNT = addStep(L('Number of Treads (Goings)', '踏步級數 (寬度數)'), 'n_T', 'Risers = n_T + 1', { v: d.nTreads, s: S.INP_0 }, 'nos', { f: `D${sb.nextRowNum()}+1`, v: g.nRisers, s: S.NUM0 }, { v: 'n_Risers', s: S.TEXT_C });
+  const rNT = addStep(L('Number of Treads (Goings)', '踏步級數'), 'n_T', 'Risers = n_T + 1', { v: d.nTreads, s: S.INP_0 }, 'nos', { f: `D${sb.nextRowNum()}+1`, v: g.nRisers, s: S.NUM0 }, { v: 'n_Risers', s: S.TEXT_C });
   const rL1 = addStep(L('Bottom & Top Landing Spans', '上下休息平台跨度'), 'L₁', 'Horizontal landing spans', { v: d.Lland1_m, s: S.INP_2 }, 'm', { v: d.Lland2_m, s: S.INP_2 }, { v: 'L₂ (Input)', s: S.TEXT_C });
-  const rFin = addStep(L('Finishes gk & Imposed Load qk', '飾面恒載與活載標準值'), 'g_fin', 'HK escape 4.0 / domestic 3.0 kPa', { v: d.finishes_kPa, s: S.INP_2 }, 'kPa', { v: d.qk_kPa, s: S.INP_2 }, { v: 'q_k (Input)', s: S.TEXT_C });
-  const rBasic = addStep(L('Basic L/d Ratio (Table 3.10)', '基本跨高比 (表 3.10)'), 'Basic', isCont ? 'Continuous (26)' : 'Simply Supported (20)', { v: isCont ? 26 : 20, s: S.INP_0 }, '—');
+  const rFin = addStep(L('Finishes gk & Imposed Load qk (SLS)', '飾面恒載與活載標準值'), 'g_fin', 'Unfactored SLS loads', { v: d.finishes_kPa, s: S.INP_2 }, 'kPa', { v: d.qk_kPa, s: S.INP_2 }, { v: 'q_k (Input)', s: S.TEXT_C });
+  const rBasic = addStep(L('Table 3.3 Basic L/hw Ratio', '表 3.3 基本跨高比 (L/hw)'), 'Basic', isCont ? 'Continuous (35)' : 'Simply Supported (30)', { v: isCont ? 35 : 30, s: S.INP_0 }, '—');
   const rDiaM = addStep(L('Main Midspan Bar Ø & Spacing', '跨中底筋直徑與間距'), 'Ø_main', 'As,main = (πØ²/4)·(1000/s)', { v: d.diaMain, s: S.INP_0 }, 'mm', { v: d.spacingMain, s: S.INP_0 }, { v: 's_main', s: S.TEXT_C });
   const rDiaT = addStep(L('Support Top Bar Ø & Spacing', '支座面筋直徑與間距'), 'Ø_top', 'As,top = (πØ²/4)·(1000/s)', { v: d.diaTop, s: S.INP_0 }, 'mm', { v: d.spacingTop, s: S.INP_0 }, { v: 's_top', s: S.TEXT_C });
   const rDiaD = addStep(L('Distribution Bar Ø & Spacing', '橫向分佈筋直徑與間距'), 'Ø_dist', 'As,dist = (πØ²/4)·(1000/s)', { v: d.diaDist, s: S.INP_0 }, 'mm', { v: d.spacingDist, s: S.INP_0 }, { v: 's_dist', s: S.TEXT_C });
 
   sb.addBlankRow(8);
   addSectionHeader('SECTION B. STEP-BY-STEP CALCULATIONS (100% LIVE EXCEL FORMULAS)', 'B. 逐條詳細規範計算步驟 (100% Excel 實時公式)');
-  const { rKp } = addStressBlockSteps(rFcu, d.fcu);
+  const { rPcb, rPv, rPba } = addTable31Steps(rFcu, rWind, m);
 
-  // 1. GEOMETRY & SLOPED LOADING (gamma_c = 24.0 kN/m3)
-  sb.addMergedBanner(`1. ${L('FLIGHT GEOMETRY & SLOPED DEAD LOAD ON PLAN (γc = 24.0)', '梯段幾何與斜板水平投影荷載 (γc = 24.0)')} — Cl. 3.10`, S.CHK_HDR, 7, 20);
+  // 1. GEOMETRY & UNFACTORED SLS WORKING LOADING (1.0 Gk + 1.0 Qk)
+  sb.addMergedBanner(`1. ${L('FLIGHT GEOMETRY & UNFACTORED WORKING LOADS (SLS, γc = 24.0)', '梯段幾何與 SLS 工作荷載 (1.0 Gk + 1.0 Qk)')}`, S.CHK_HDR, 7, 20);
   const rLfl = addStep(L('Flight Span L_flight & Effective Span L_eff', '梯段長與總有效跨度'), 'L_fl', 'L_fl = n_T·G/1000 ; L_eff = L₁+L_fl+L₂', { f: `(D${rNT}*F${rRiser})/1000`, v: g.Lflight_m, s: S.NUM2 }, 'm', { f: `D${rL1}+D${sb.nextRowNum()}+F${rL1}`, v: g.Leff_m, s: S.NUM2_BOLD }, { v: 'L_eff (m)', s: S.TEXT_C });
   const rFlPct = addStep(L('Flight Percentage & Slope Angle θ', '梯段佔跨度比例與傾角'), 'fl_%', '= 100·L_fl/L_eff ; θ = ATAN(R/G)·180/π', { f: `(D${rLfl}/MAX(0.1,F${rLfl}))*100`, v: g.flightPct, s: S.NUM1_BOLD }, '%', { f: `ATAN(D${rRiser}/F${rRiser})*180/PI()`, v: g.slopeDeg, s: S.NUM1 }, { v: 'θ (deg)', s: S.TEXT_C });
   const rCos = addStep(L('Slope cos(θ) & Sloped Waist Load', '坡度餘弦與斜板自重'), 'cos θ', 'w_waist = 24.0·(hw/1000)/cosθ', { f: `COS(ATAN(D${rRiser}/F${rRiser}))`, v: g.cosTheta, s: S.NUM3 }, '—', { f: `24*(D${rHw}/1000)/D${sb.nextRowNum()}`, v: ld.wWaist_kPa, s: S.NUM2 }, { v: 'w_waist (kPa)', s: S.TEXT_C });
-  const rGkF = addStep(L('Flight & Landing Characteristic Dead Load', '梯段與平台恒載標準值'), 'Gk_fl', 'Gk_fl = w_waist + 24.0·(R/2000) + g_fin', { f: `F${rCos}+24*(D${rRiser}/2000)+D${rFin}`, v: ld.gkFlight_kPa, s: S.NUM2 }, 'kPa', { f: `24*(D${rHw}/1000)+D${rFin}`, v: ld.gkLand_kPa, s: S.NUM2 }, { v: 'Gk_land', s: S.TEXT_C });
-  const rNF = addStep(L('ULS Factored Loads (Flight & Landing)', '梯段與平台 ULS 荷載'), 'n_fl', '= 1.4·Gk + 1.6·Qk (Table 2.1)', { f: `1.4*D${rGkF}+1.6*F${rFin}`, v: ld.nFlight_kPa, s: S.NUM2_BOLD }, 'kN/m²', { f: `1.4*F${rGkF}+1.6*F${rFin}`, v: ld.nLand_kPa, s: S.NUM2_BOLD }, { v: 'n_land', s: S.TEXT_C });
+  const rGkF = addStep(L('Flight & Landing Dead Load Gk', '梯段與平台恒載標準值'), 'Gk_fl', 'Gk_fl = w_waist + 24.0·(R/2000) + g_fin', { f: `F${rCos}+24*(D${rRiser}/2000)+D${rFin}`, v: ld.gkFlight_kPa, s: S.NUM2 }, 'kPa', { f: `24*(D${rHw}/1000)+D${rFin}`, v: ld.gkLand_kPa, s: S.NUM2 }, { v: 'Gk_land', s: S.TEXT_C });
+  const rWF = addStep(L('Working Loads SLS (Flight & Landing)', '梯段與平台 SLS 工作荷載'), 'w_fl', '= 1.0·Gk + 1.0·Qk (Unfactored SLS)', { f: `D${rGkF}+F${rFin}`, v: ld.nFlight_kPa, s: S.NUM2_BOLD }, 'kN/m²', { f: `F${rGkF}+F${rFin}`, v: ld.nLand_kPa, s: S.NUM2_BOLD }, { v: 'w_land', s: S.TEXT_C });
 
   // 2. 3-SEGMENT STATIC ANALYSIS
-  sb.addMergedBanner(`2. ${L('EXACT 3-SEGMENT STATIC ANALYSIS', '三段式靜力平衡與彎矩計算')} — Cl. 3.10`, S.CHK_HDR, 7, 20);
-  const rW1 = addStep(L('Segment Loads W₁ / W_f / W₂', '三段總荷載 W₁ / W_f / W₂'), 'W₁', 'W₁=n_land·L₁ ; W_f=n_fl·L_fl', { f: `F${rNF}*D${rL1}`, v: ld.nLand_kPa * d.Lland1_m, s: S.NUM2 }, 'kN/m', { f: `D${rNF}*D${rLfl}`, v: ld.nFlight_kPa * g.Lflight_m, s: S.NUM2 }, { v: 'W_f', s: S.TEXT_C });
-  const rW2 = addStep(L('Top Landing Load W₂ & Support R₂', '上平台荷載 W₂ 與支座反力 R₂'), 'R₂', '= (W₁·x₁ + W_f·x_f + W₂·x₂) / L_eff', { f: `(D${rW1}*(D${rL1}/2)+F${rW1}*(D${rL1}+D${rLfl}/2)+(F${rNF}*F${rL1})*(D${rL1}+D${rLfl}+F${rL1}/2))/F${rLfl}`, v: ld.R2_kN_m, s: S.NUM1_BOLD }, 'kN/m', { f: `F${rNF}*F${rL1}`, v: ld.nLand_kPa * d.Lland2_m, s: S.NUM2 }, { v: 'W₂', s: S.TEXT_C });
-  const rR1 = addStep(L('Left Support R₁ & Max Shear V_max', '左支座反力 R₁ 與最大剪力'), 'R₁', 'R₁ = W_tot − R₂ ; V_max = MAX(R₁, R₂)', { f: `D${rW1}+F${rW1}+F${rW2}-D${rW2}`, v: ld.R1_kN_m, s: S.NUM1_BOLD }, 'kN/m', { f: `MAX(D${sb.nextRowNum()},D${rW2})`, v: ld.Vmax_kN_m, s: S.NUM1_BOLD }, { v: 'V_max', s: S.TEXT_C });
-  const rX0 = addStep(L('Zero-Shear Coordinate x₀ & Free Moment M_ss', '零剪力點 x₀ 與簡支彎矩 M_ss'), 'M_ss', 'Exact 3-segment integration at x₀', { f: `IF(AND(D${rR1}<=D${rW1},F${rNF}>0.01),D${rR1}*(D${rR1}/F${rNF})-0.5*F${rNF}*(D${rR1}/F${rNF})^2,IF(AND(D${rR1}<=D${rW1}+F${rW1},D${rNF}>0.01),D${rR1}*(D${rL1}+(D${rR1}-D${rW1})/D${rNF})-D${rW1}*(D${rL1}+(D${rR1}-D${rW1})/D${rNF}-D${rL1}/2)-0.5*D${rNF}*((D${rR1}-D${rW1})/D${rNF})^2,IF(F${rNF}>0.01,D${rW2}*(D${rW2}/F${rNF})-0.5*F${rNF}*(D${rW2}/F${rNF})^2,0)))`, v: ld.Mss_kNm_m, s: S.NUM2_BOLD }, 'kNm/m', { f: `IF(AND(D${rR1}<=D${rW1},F${rNF}>0.01),D${rR1}/F${rNF},IF(AND(D${rR1}<=D${rW1}+F${rW1},D${rNF}>0.01),D${rL1}+(D${rR1}-D${rW1})/D${rNF},IF(F${rNF}>0.01,F${rLfl}-D${rW2}/F${rNF},F${rLfl}/2)))`, v: ld.x0_m, s: S.NUM2 }, { v: 'x₀ (m)', s: S.TEXT_C });
-  const rMspan = addStep(L('Design Span & Support Hogging Moments', '跨中與支座設計彎矩'), 'M_span', isCont ? 'Continuous: 0.80·M_ss (span & sup)' : 'Simple: 1.00·M_ss (span), 0 (sup)', { f: isCont ? `0.8*D${rX0}` : `D${rX0}`, v: ld.Mdes_kNm_m, s: S.NUM2_BOLD }, 'kNm/m', { f: isCont ? `0.8*D${rX0}` : `0*D${rX0}`, v: ld.Msup_kNm_m, s: S.NUM2 }, { v: 'M_sup', s: S.TEXT_C });
+  sb.addMergedBanner(`2. ${L('EXACT 3-SEGMENT STATIC ANALYSIS (SLS)', '三段式靜力平衡與工作彎矩 (SLS)')}`, S.CHK_HDR, 7, 20);
+  const rW1 = addStep(L('Segment Working Loads W₁ / W_f', '各段工作荷載'), 'W₁', 'W₁=w_land·L₁ ; W_f=w_fl·L_fl', { f: `F${rWF}*D${rL1}`, v: ld.nLand_kPa * d.Lland1_m, s: S.NUM2 }, 'kN/m', { f: `D${rWF}*D${rLfl}`, v: ld.nFlight_kPa * g.Lflight_m, s: S.NUM2 }, { v: 'W_f', s: S.TEXT_C });
+  const rW2 = addStep(L('Top Landing W₂ & Support R₂', '上平台荷載 W₂ 與支座反力 R₂'), 'R₂', '= (W₁·x₁ + W_f·x_f + W₂·x₂) / L_eff', { f: `(D${rW1}*(D${rL1}/2)+F${rW1}*(D${rL1}+D${rLfl}/2)+(F${rWF}*F${rL1})*(D${rL1}+D${rLfl}+F${rL1}/2))/F${rLfl}`, v: ld.R2_kN_m, s: S.NUM1_BOLD }, 'kN/m', { f: `F${rWF}*F${rL1}`, v: ld.nLand_kPa * d.Lland2_m, s: S.NUM2 }, { v: 'W₂', s: S.TEXT_C });
+  const rR1 = addStep(L('Left Support R₁ & Max Shear V_max', '左支座反力 R₁ 與最大工作剪力'), 'R₁', 'R₁ = W_tot − R₂ ; V_max = MAX(R₁, R₂)', { f: `D${rW1}+F${rW1}+F${rW2}-D${rW2}`, v: ld.R1_kN_m, s: S.NUM1_BOLD }, 'kN/m', { f: `MAX(D${sb.nextRowNum()},D${rW2})`, v: ld.Vmax_kN_m, s: S.NUM1_BOLD }, { v: 'V_max', s: S.TEXT_C });
+  const rX0 = addStep(L('Zero-Shear x₀ & Free Working Moment M_ss', '零剪力點與簡支工作彎矩 M_ss'), 'M_ss', 'Exact 3-segment integration at x₀', { f: `IF(AND(D${rR1}<=D${rW1},F${rWF}>0.01),D${rR1}*(D${rR1}/F${rWF})-0.5*F${rWF}*(D${rR1}/F${rWF})^2,IF(AND(D${rR1}<=D${rW1}+F${rW1},D${rWF}>0.01),D${rR1}*(D${rL1}+(D${rR1}-D${rW1})/D${rWF})-D${rW1}*(D${rL1}+(D${rR1}-D${rW1})/D${rWF}-D${rL1}/2)-0.5*D${rWF}*((D${rR1}-D${rW1})/D${rWF})^2,IF(F${rWF}>0.01,D${rW2}*(D${rW2}/F${rWF})-0.5*F${rWF}*(D${rW2}/F${rWF})^2,0)))`, v: ld.Mss_kNm_m, s: S.NUM2_BOLD }, 'kNm/m', { f: `IF(AND(D${rR1}<=D${rW1},F${rWF}>0.01),D${rR1}/F${rWF},IF(AND(D${rR1}<=D${rW1}+F${rW1},D${rWF}>0.01),D${rL1}+(D${rR1}-D${rW1})/D${rWF},IF(F${rWF}>0.01,F${rLfl}-D${rW2}/F${rWF},F${rLfl}/2)))`, v: ld.x0_m, s: S.NUM2 }, { v: 'x₀ (m)', s: S.TEXT_C });
+  const rMspan = addStep(L('Working Span & Support Moments', '跨中與支座工作彎矩'), 'M_span', isCont ? 'Continuous: 0.80·M_ss' : 'Simple: 1.00·M_ss', { f: isCont ? `0.8*D${rX0}` : `D${rX0}`, v: ld.Mdes_kNm_m, s: S.NUM2_BOLD }, 'kNm/m', { f: isCont ? `0.8*D${rX0}` : `0*D${rX0}`, v: ld.Msup_kNm_m, s: S.NUM2 }, { v: 'M_sup', s: S.TEXT_C });
 
-  // 3. FLEXURE (MAIN, TOP, DIST — K'=0.156, z with /0.9, Table 3.27)
-  sb.addMergedBanner(`3. ${L('WAIST SLAB FLEXURE — MAIN, TOP & DISTRIBUTION STEEL', '腰板底筋、支座面筋與分佈筋')} — Cl. 3.4.4.4 & Cl. 3.10`, S.CHK_HDR, 7, 20);
+  // 3. LOAD-FACTOR FLEXURE
+  sb.addMergedBanner(`3. ${L('WAIST SLAB LOAD-FACTOR FLEXURE (SLS)', '腰板荷載係數法抗彎 (SLS)')} — Cl. 3.1.3`, S.CHK_HDR, 7, 20);
   const rD = addStep(L('Effective Depths d & d_top', '有效高度 d 與 d_top'), 'd', '= hw − c − Ø/2', { f: `D${rHw}-D${rCov}-D${rDiaM}/2`, v: g.d, s: S.NUM1_BOLD }, 'mm', { f: `D${rHw}-D${rCov}-D${rDiaT}/2`, v: g.dTop, s: S.NUM1 }, { v: 'd_top', s: S.TEXT_C });
-  const rAsMin = addStep(L('Minimum Steel As,min (Table 3.27)', '最小配筋面積 (表 3.27)'), 'As,min', '= IF(fy≤300, 0.24%, 0.13%) × 1000 × hw', { f: `IF(D${rFy}<=300,0.0024,0.0013)*1000*D${rHw}`, v: fl.AsMin, s: S.NUM0 }, 'mm²/m');
-  const rAsMain = addStep(L('Midspan Main Steel Req vs Prov', '跨中底筋所需與實配'), 'As,main', 'K = M/(1000d²fcu) ; z with /0.9 ; As = M/(fyd·z)', { f: `(D${rMspan}*1000000)/(F${rFy}*MIN(0.95*D${rD},D${rD}*(0.5+SQRT(MAX(0.001,0.25-MIN((D${rMspan}*1000000)/(1000*D${rD}^2*D${rFcu}),D${rKp})/0.9)))))`, v: fl.AsReq, s: S.NUM0 }, 'mm²/m', { f: `(PI()*D${rDiaM}^2/4)*(1000/F${rDiaM})`, v: fl.AsProvMain, s: S.NUM0_BOLD }, { v: 'Prov Main', s: S.TEXT_C });
-  const rUrMain = addStep(L('Main Midspan Flexure UR', '跨中主筋應力比'), 'UR_main', '= MAX(As,req, As,min) / As,prov', { f: `IF((D${rMspan}*1000000)/(1000*D${rD}^2*D${rFcu})>D${rKp},MAX(1.05,((D${rMspan}*1000000)/(1000*D${rD}^2*D${rFcu}))/D${rKp}),MAX(D${rAsMain},D${rAsMin})/MAX(1,F${rAsMain}))`, v: fl.urMain, s: urStyle(S, fl.urMain) }, 'UR', { v: 1.0, s: S.NUM3 }, { f: `IF(D${sb.nextRowNum()}<=1,"${passWord}","${failWord}")`, t: 'str', v: fl.urMain <= 1 ? passWord : failWord, s: fl.urMain <= 1 ? S.BADGE_PASS : S.BADGE_FAIL });
-  const rAsTop = addStep(L('Support Top Steel Req vs Prov', '支座面筋所需與實配'), 'As,top', isCont ? 'MAX(M_sup/(fyd·z_top), As,min)' : 'MAX(0.5·As,main_req, As,min)', { f: isCont ? `MAX((F${rMspan}*1000000)/(F${rFy}*MIN(0.95*F${rD},F${rD}*(0.5+SQRT(MAX(0.001,0.25-MIN((F${rMspan}*1000000)/(1000*F${rD}^2*D${rFcu}),D${rKp})/0.9))))),D${rAsMin})` : `MAX(0.5*D${rAsMain},D${rAsMin})`, v: fl.AsDesignTop, s: S.NUM0_BOLD }, 'mm²/m', { f: `(PI()*D${rDiaT}^2/4)*(1000/F${rDiaT})`, v: fl.AsProvTop, s: S.NUM0 }, { v: 'Prov Top', s: S.TEXT_C });
+  const rAsMin = addStep(L('Minimum Steel (0.15% T / 0.25% R)', '最小配筋面積'), 'As,min', '= IF(fy≤300, 0.25%, 0.15%) × 1000 × hw', { f: `IF(D${rFy}<=300,0.0025,0.0015)*1000*D${rHw}`, v: fl.AsMin, s: S.NUM0 }, 'mm²/m');
+  const rLaM = addStep(L('Midspan Factor K & Lever Arm la', '跨中抗彎係數與內力臂'), 'K', 'K = M/(pcb·1000·d²) ≤ 0.25', { f: `(D${rMspan}*1000000)/(D${rPcb}*1000*D${rD}^2)`, v: fl.K, s: S.NUM4 }, '—', { f: `MIN(0.95*D${rD},D${rD}*(0.5+SQRT(MAX(0.001,0.25-0.75*MIN(D${sb.nextRowNum()},0.25)))))`, v: fl.z, s: S.NUM1 }, { v: 'l_a (mm)', s: S.TEXT_C });
+  const rAsMain = addStep(L('Midspan Main Steel Req vs Prov', '跨中底筋所需與實配'), 'As,main', '= M_span·10⁶ / (p_st · l_a)', { f: `(D${rMspan}*1000000)/(F${rFy}*F${rLaM})`, v: fl.AsReq, s: S.NUM0 }, 'mm²/m', { f: `(PI()*D${rDiaM}^2/4)*(1000/F${rDiaM})`, v: fl.AsProvMain, s: S.NUM0_BOLD }, { v: 'Prov Main', s: S.TEXT_C });
+  const rUrMain = addStep(L('Main Midspan Flexure UR', '跨中主筋應力比'), 'UR_main', '= MAX(As,req, As,min) / As,prov', { f: `IF(D${rLaM}>0.25,MAX(1.05,D${rLaM}/0.25),MAX(D${rAsMain},D${rAsMin})/MAX(1,F${rAsMain}))`, v: fl.urMain, s: urStyle(S, fl.urMain) }, 'UR', { v: 1.0, s: S.NUM3 }, { f: `IF(D${sb.nextRowNum()}<=1,"${passWord}","${failWord}")`, t: 'str', v: fl.urMain <= 1 ? passWord : failWord, s: fl.urMain <= 1 ? S.BADGE_PASS : S.BADGE_FAIL });
+  const rAsTop = addStep(L('Support Top Steel Req vs Prov', '支座面筋所需與實配'), 'As,top', isCont ? 'MAX(M_sup/(p_st·la_top), As,min)' : 'MAX(0.5·As,main_req, As,min)', { f: isCont ? `MAX((F${rMspan}*1000000)/(F${rFy}*MIN(0.95*F${rD},F${rD}*(0.5+SQRT(MAX(0.001,0.25-0.75*MIN((F${rMspan}*1000000)/(D${rPcb}*1000*F${rD}^2),0.25)))))),D${rAsMin})` : `MAX(0.5*D${rAsMain},D${rAsMin})`, v: fl.AsDesignTop, s: S.NUM0_BOLD }, 'mm²/m', { f: `(PI()*D${rDiaT}^2/4)*(1000/F${rDiaT})`, v: fl.AsProvTop, s: S.NUM0 }, { v: 'Prov Top', s: S.TEXT_C });
   const rUrTop = addStep(L('Support Top Steel UR', '支座面筋應力比'), 'UR_top', '= As,top_des / As,top_prov', { f: `D${rAsTop}/MAX(1,F${rAsTop})`, v: fl.urTop, s: urStyle(S, fl.urTop) }, 'UR', { v: 1.0, s: S.NUM3 }, { f: `IF(D${sb.nextRowNum()}<=1,"${passWord}","${failWord}")`, t: 'str', v: fl.urTop <= 1 ? passWord : failWord, s: fl.urTop <= 1 ? S.BADGE_PASS : S.BADGE_FAIL });
-  const rUrDist = addStep(L('Distribution Steel UR (Table 3.27)', '橫向分佈筋應力比'), 'UR_dist', '= As,min / As,dist_prov', { f: `D${rAsMin}/MAX(1,(PI()*D${rDiaD}^2/4)*(1000/F${rDiaD}))`, v: fl.urDist, s: urStyle(S, fl.urDist) }, 'UR', { v: 1.0, s: S.NUM3 }, { f: `IF(D${sb.nextRowNum()}<=1,"${passWord}","${failWord}")`, t: 'str', v: fl.urDist <= 1 ? passWord : failWord, s: fl.urDist <= 1 ? S.BADGE_PASS : S.BADGE_FAIL });
+  const rUrDist = addStep(L('Distribution Steel UR', '橫向分佈筋應力比'), 'UR_dist', '= As,min / As,dist_prov', { f: `D${rAsMin}/MAX(1,(PI()*D${rDiaD}^2/4)*(1000/F${rDiaD}))`, v: fl.urDist, s: urStyle(S, fl.urDist) }, 'UR', { v: 1.0, s: S.NUM3 }, { f: `IF(D${sb.nextRowNum()}<=1,"${passWord}","${failWord}")`, t: 'str', v: fl.urDist <= 1 ? passWord : failWord, s: fl.urDist <= 1 ? S.BADGE_PASS : S.BADGE_FAIL });
 
-  // 4. SHEAR, DEFLECTION (+15% BONUS, fs=5/8*fy) & DETAILING
-  sb.addMergedBanner(`4. ${L('WAIST SHEAR, DEFLECTION (+15% BONUS) & ANCHORAGE', '腰板抗剪、撓度 (+15% 加成) 與錨固')} — Cl. 3.10.2.2 & Table 3.9`, S.CHK_HDR, 7, 20);
-  const rVst = addStep(L('Waist Shear Stress v & vmax', '腰板剪應力 v'), 'v', '= (V_max × 1000) / (1000 · d) ≤ 5.0', { f: `(F${rR1}*1000)/(1000*D${rD})`, v: sh.v, s: S.NUM3_BOLD }, 'N/mm²', { f: `MIN(0.8*SQRT(D${rFcu}),5)`, v: sh.vMax, s: S.NUM2 }, { v: 'v_max', s: S.TEXT_C });
-  const { rVc } = addVcSteps('Stair', `F${rAsMain}`, '1000', `D${rD}`, rFcu, { rhoPct: Math.max(0.15, Math.min(3, 100 * fl.AsProvMain / (1000 * g.d))), depthFactor: Math.max(0.67, Math.pow(400 / Math.max(50, g.d), 0.25)), fcuFactor: Math.pow(Math.min(40, Math.max(20, d.fcu)) / 25, 1 / 3), vc: sh.vc }, false);
-  const rUrShear = addStep(L('Waist Shear Utilization (v ≤ vc)', '腰板抗剪應力比'), 'UR_V', '= MAX(v/vc, v/vmax)', { f: `MAX(D${rVst}/D${rVc},D${rVst}/F${rVst})`, v: sh.ur, s: urStyle(S, sh.ur) }, 'UR', { v: 1.0, s: S.NUM3 }, { f: `IF(D${sb.nextRowNum()}<=1,"${passWord}","${failWord}")`, t: 'str', v: sh.pass ? passWord : failWord, s: sh.pass ? S.BADGE_PASS : S.BADGE_FAIL });
-
-  const rFs = addStep(L('Service Steel Stress fs (5/8·fy) & Mft', '正常使用應力 fs (5/8·fy) 與 Mft'), 'f_s', '= (5/8)·fy·MIN(1, As,req/As,prov) (Tbl 3.11)', { f: `(5/8)*D${rFy}*MIN(1,D${rAsMain}/MAX(1,F${rAsMain}))`, v: df.fs, s: S.NUM1 }, 'N/mm²', { f: `MIN(2,MAX(0.55,0.55+(477-D${sb.nextRowNum()})/(120*(0.9+(D${rMspan}*1000000)/(1000*D${rD}^2)))))`, v: df.Mft, s: S.NUM3 }, { v: 'M_ft', s: S.TEXT_C });
-  const rBonus = addStep(L('HK Cl. 3.10.2.2 Flight Bonus & Allow L/d', 'Cl. 3.10.2.2 +15% 加成與允許跨高比'), 'k_stair', '= IF(flight% ≥ 60, 1.15, 1.00) ; Allow = Basic·Mft·k', { f: `IF(D${rFlPct}>=60,1.15,1)`, v: df.stairBonus, s: S.NUM2_BOLD }, '—', { f: `D${rBasic}*F${rFs}*D${sb.nextRowNum()}`, v: df.allowSpanDepth, s: S.NUM1_BOLD }, { v: 'Allow L/d', s: S.TEXT_C });
-  const rUrDefl = addStep(L('Deflection Utilization (L_eff/d)', '撓度跨高比應力比'), 'UR_def', '= (L_eff·1000 / d) / Allow(L/d)', { f: `((F${rLfl}*1000)/D${rD})/F${rBonus}`, v: df.ur, s: urStyle(S, df.ur) }, 'UR', { v: 1.0, s: S.NUM3 }, { f: `IF(D${sb.nextRowNum()}<=1,"${passWord}","${failWord}")`, t: 'str', v: df.pass ? passWord : failWord, s: df.pass ? S.BADGE_PASS : S.BADGE_FAIL });
-  const rLbd = addStep(L('Anchorage Lengths l_bd (Main / Top)', '受拉錨固長度 (表 3.28)'), 'l_bd', '= ROUND(0.87·fy·Ø / (4·β·√fcu), 0) (β=0.50 T / 0.28 R)', { f: `ROUND((0.87*D${rFy}*D${rDiaM})/(4*IF(D${rFy}<=300,0.28,0.5)*SQRT(D${rFcu})),0)`, v: dt.lbdMain_mm, s: S.NUM0 }, 'mm', { f: `ROUND((0.87*D${rFy}*D${rDiaT})/(4*IF(D${rFy}<=300,0.28,0.5)*SQRT(D${rFcu})),0)`, v: dt.lbdTop_mm, s: S.NUM0 }, { v: 'l_bd,top', s: S.TEXT_C });
+  // 4. WAIST WORKING SHEAR, TABLE 3.3 L/hw DEFLECTION & BOND ANCHORAGE
+  sb.addMergedBanner(`4. ${L('WAIST WORKING SHEAR (pv), DEFLECTION (TABLE 3.3 L/hw) & BOND', '腰板抗剪 (表 3.1 pv)、撓度 (表 3.3 L/hw) 與錨固')}`, S.CHK_HDR, 7, 20);
+  const rVst = addStep(L('Waist Working Shear Stress v vs pv', '腰板工作剪應力 v 與 pv'), 'v', '= (V_max × 1000) / (1000 · l_a) ≤ p_v', { f: `(F${rR1}*1000)/(1000*F${rLaM})`, v: sh.v, s: S.NUM3_BOLD }, 'N/mm²', { f: `D${rPv}`, v: sh.pv, s: S.NUM3 }, { v: 'p_v (MPa)', s: S.TEXT_C });
+  const rUrShear = addStep(L('Waist Shear Utilization (v ≤ pv)', '腰板抗剪應力比'), 'UR_V', '= MAX(v/pv, v/(4·pv))', { f: `MAX(D${rVst}/D${rPv},D${rVst}/F${rPba})`, v: sh.ur, s: urStyle(S, sh.ur) }, 'UR', { v: 1.0, s: S.NUM3 }, { f: `IF(D${sb.nextRowNum()}<=1,"${passWord}","${failWord}")`, t: 'str', v: sh.pass ? passWord : failWord, s: sh.pass ? S.BADGE_PASS : S.BADGE_FAIL });
+  const rBonus = addStep(L('Flight Bonus & Allowable L_eff/hw (Tbl 3.3)', '梯段加成與允許跨高比 (表 3.3)'), 'k_stair', '= IF(flight% ≥ 60, 1.15, 1.00) ; Allow = Basic·k', { f: `IF(D${rFlPct}>=60,1.15,1)`, v: df.stairBonus, s: S.NUM2_BOLD }, '—', { f: `D${rBasic}*D${sb.nextRowNum()}`, v: df.allowSpanDepth, s: S.NUM1_BOLD }, { v: 'Allow L/hw', s: S.TEXT_C });
+  const rUrDefl = addStep(L('Deflection Utilization (L_eff/hw)', '撓度跨高比應力比'), 'UR_def', '= (L_eff·1000 / hw) / Allow(L/hw)', { f: `((F${rLfl}*1000)/D${rHw})/F${rBonus}`, v: df.ur, s: urStyle(S, df.ur) }, 'UR', { v: 1.0, s: S.NUM3 }, { f: `IF(D${sb.nextRowNum()}<=1,"${passWord}","${failWord}")`, t: 'str', v: df.pass ? passWord : failWord, s: df.pass ? S.BADGE_PASS : S.BADGE_FAIL });
+  const rLbd = addStep(L('Bond Anchorage Lengths l_bd (Main / Top)', '受拉錨固長度 (表 3.1 pba)'), 'l_bd', '= ROUND(p_st·Ø / (4·p_ba·IF(fy≤300,1,1.4)), 0)', { f: `ROUND((F${rFy}*D${rDiaM})/(4*D${rPba}*IF(D${rFy}<=300,1,1.4)),0)`, v: dt.lbdMain_mm, s: S.NUM0 }, 'mm', { f: `ROUND((F${rFy}*D${rDiaT})/(4*D${rPba}*IF(D${rFy}<=300,1,1.4)),0)`, v: dt.lbdTop_mm, s: S.NUM0 }, { v: 'l_bd,top', s: S.TEXT_C });
   void rLbd;
   const urStairSpCached = dt.pass ? +Math.min(0.95, Math.max(d.spacingMain / dt.maxMainSp, d.spacingTop / dt.maxMainSp, d.spacingDist / dt.maxDistSp)).toFixed(3) : 1.05;
-  const rUrSp = addStep(L('Bar Spacing Limits UR (Cl. 3.12.11)', '鋼筋間距限值應力比'), 'UR_sp', 'Main/Top ≤ MIN(3d, 300); Dist ≤ MIN(3d, 350)', { f: `IF(AND(F${rDiaM}<=MIN(3*D${rD},300),F${rDiaT}<=MIN(3*D${rD},300),F${rDiaD}<=MIN(3*D${rD},350)),MIN(0.95,MAX(F${rDiaM}/MIN(3*D${rD},300),F${rDiaT}/MIN(3*D${rD},300),F${rDiaD}/MIN(3*D${rD},350))),MAX(1.01,MAX(F${rDiaM}/MIN(3*D${rD},300),F${rDiaT}/MIN(3*D${rD},300),F${rDiaD}/MIN(3*D${rD},350))))`, v: urStairSpCached, s: dt.pass ? S.UR_PASS : S.UR_FAIL }, 'UR', { v: 1.0, s: S.NUM3 }, { f: `IF(D${sb.nextRowNum()}<=1,"${passWord}","${failWord}")`, t: 'str', v: dt.pass ? passWord : failWord, s: dt.pass ? S.BADGE_PASS : S.BADGE_FAIL });
+  const rUrSp = addStep(L('Bar Spacing Limits UR', '鋼筋間距限值應力比'), 'UR_sp', 'Main/Top ≤ MIN(3d, 300); Dist ≤ MIN(3d, 350)', { f: `IF(AND(F${rDiaM}<=MIN(3*D${rD},300),F${rDiaT}<=MIN(3*D${rD},300),F${rDiaD}<=MIN(3*D${rD},350)),MIN(0.95,MAX(F${rDiaM}/MIN(3*D${rD},300),F${rDiaT}/MIN(3*D${rD},300),F${rDiaD}/MIN(3*D${rD},350))),MAX(1.01,MAX(F${rDiaM}/MIN(3*D${rD},300),F${rDiaT}/MIN(3*D${rD},300),F${rDiaD}/MIN(3*D${rD},350))))`, v: urStairSpCached, s: dt.pass ? S.UR_PASS : S.UR_FAIL }, 'UR', { v: 1.0, s: S.NUM3 }, { f: `IF(D${sb.nextRowNum()}<=1,"${passWord}","${failWord}")`, t: 'str', v: dt.pass ? passWord : failWord, s: dt.pass ? S.BADGE_PASS : S.BADGE_FAIL });
 
   const { rRef, rTotal } = finalizeSummary([
-    { name: L('Main Midspan Flexure', '跨中底筋抗彎'), sym: 'UR_main', clause: 'Cl. 3.4.4.4', ref: `D${rUrMain}`, val: fl.urMain, pass: fl.urMain <= 1 },
-    { name: L('Support Top Steel', '支座面筋'), sym: 'UR_top', clause: 'Cl. 3.10', ref: `D${rUrTop}`, val: fl.urTop, pass: fl.urTop <= 1 },
-    { name: L('Distribution Steel', '橫向分佈筋'), sym: 'UR_dist', clause: 'Table 3.27', ref: `D${rUrDist}`, val: fl.urDist, pass: fl.urDist <= 1 },
-    { name: L('Waist Shear (v ≤ vc)', '腰板無箍筋抗剪'), sym: 'UR_V', clause: 'Table 3.9', ref: `D${rUrShear}`, val: sh.ur, pass: sh.pass },
-    { name: L('Deflection (Cl. 3.10.2.2)', '撓度跨高比'), sym: 'UR_def', clause: 'Cl. 3.10.2.2 (5/8·fy)', ref: `D${rUrDefl}`, val: df.ur, pass: df.pass },
-    { name: L('Bar Spacing Limits', '鋼筋間距限值'), sym: 'UR_sp', clause: 'Cl. 3.12.11', ref: `D${rUrSp}`, val: urStairSpCached, pass: dt.pass }
+    { name: L('Main Midspan Flexure (SLS)', '跨中底筋抗彎 (SLS)'), sym: 'UR_main', clause: 'Cl. 3.1.3', ref: `D${rUrMain}`, val: fl.urMain, pass: fl.urMain <= 1 },
+    { name: L('Support Top Steel (SLS)', '支座面筋'), sym: 'UR_top', clause: 'Cl. 3.1.3', ref: `D${rUrTop}`, val: fl.urTop, pass: fl.urTop <= 1 },
+    { name: L('Distribution Steel', '橫向分佈筋'), sym: 'UR_dist', clause: 'Detailing', ref: `D${rUrDist}`, val: fl.urDist, pass: fl.urDist <= 1 },
+    { name: L('Waist Working Shear (v ≤ pv)', '腰板工作抗剪'), sym: 'UR_V', clause: 'Table 3.1', ref: `D${rUrShear}`, val: sh.ur, pass: sh.pass },
+    { name: L('Deflection (L_eff/hw)', '撓度跨高比'), sym: 'UR_def', clause: 'Table 3.3', ref: `D${rUrDefl}`, val: df.ur, pass: df.pass },
+    { name: L('Bar Spacing Limits', '鋼筋間距限值'), sym: 'UR_sp', clause: 'Detailing', ref: `D${rUrSp}`, val: urStairSpCached, pass: dt.pass }
   ], res.summary.pass, res.summary.maxUR, res.summary.governingCheck);
 
   const sheet2Xml = buildScheduleSheet(
     sheetNames[0],
-    ['Ref', 'hw (mm)', 'Leff (m)', 'Flight %', 'fcu', 'M_span', 'As,main req', 'v', 'L/d UR', 'Max UR', 'Status'],
+    ['Ref', 'hw (mm)', 'Leff (m)', 'Flight %', 'fcu', 'M_SLS', 'As,main req', 'v / pv', 'L/hw UR', 'Max UR', 'Status'],
     sh1 => [
       { f: `${sh1}!B${rRef}`, t: 'str', v: d.ref, s: S.TEXT_BOLD },
       { f: `${sh1}!D${rHw}`, v: d.hw, s: S.NUM0 },
@@ -1413,7 +1361,7 @@ export function buildConcrete1987CalcXlsx(moduleName, inputs, result, lang = 'en
   const bytes = buildZipStore(entries);
   const dateStr = getLocalDateStr();
   const refPart = sanitizeFilenamePart(inputs.ref, moduleName.toUpperCase());
-  const filename = `CoP_Concrete_1987_${moduleName.toUpperCase()}_${refPart}_C${inputs.fcu}_${dateStr}.xlsx`;
+  const filename = `CoP_Concrete_1987_SLS_${moduleName.toUpperCase()}_${refPart}_C${inputs.fcu}_${dateStr}.xlsx`;
   return { bytes, filename, sheetNames };
 }
 

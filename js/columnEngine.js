@@ -1,102 +1,107 @@
-// HK CoP for the Structural Use of Concrete 1987 (BS 8110:1985) — RC Column Design Engine
-// Short & Slender (Cl. 3.8.1.3 / 3.8.3), Strain-Compatibility N–M (Uniform 0.9x Block),
-// Biaxial Bending (Cl. 3.8.4.5 / Table 3.24), Column Shear (Cl. 3.8.4.6, vmax=5.0),
-// HK CoP 1987 Detailing (Cl. 3.12.5.3: 0.8% min, 6.0% max)
+// HKBD Code of Practice for the Structural Use of Concrete 1987 (Working Stress / Load-Factor SLS Design)
+// RC Column Design Engine — Working Loads (P, Mx, My, Vx — Unfactored SLS)
+// Covers:
+//  1. Short Column Permissible Axial Load P0 = pcc·(Ac − Asc) + psc·Asc (Table 3.1 & 3.2)
+//  2. Long Column Reduction Coefficient Cr (Table 3.9: le/h = 15..57)
+//  3. Working-Load Strain-Compatibility N–M Envelopes (both x-x & y-y) with Concrete Stress pcc & Steel [-pst, +psc]
+//  4. Biaxial Interaction: Mx/(Cr·McapX) + My/(Cr·McapY) ≤ 1.0 & P ≤ Cr·P0
+//  5. Working Shear Check (v = Vx/(b·la) ≤ pv, max 4·pv) & Detailing (0.8%–6.0%)
 
-import { barArea, barPrefix, getStressBlockParams, calcConcreteShearVc, getMaxShearStress } from './rebar.js';
-
-const ES = 200000;
+import {
+  barArea,
+  barPrefix,
+  getConcretePermissibleStresses,
+  getSteelPermissibleStresses,
+  getLongColumnReductionCr
+} from './rebar.js';
 
 export function buildColumnBarLayout(b, h, cover, linkDia, barDia, nX, nY) {
-  const bars = [];
+  const nx = Math.max(2, Math.round(nX));
+  const ny = Math.max(2, Math.round(nY));
   const dEdge = cover + linkDia + barDia / 2;
-  const xMin = dEdge, xMax = b - dEdge;
-  const yMin = dEdge, yMax = h - dEdge;
   const aBar = barArea(barDia);
-
-  for (let i = 0; i < nX; i++) {
-    const x = nX === 1 ? b / 2 : xMin + (i / (nX - 1)) * (xMax - xMin);
-    bars.push({ x, y: yMin, area: aBar });
-    bars.push({ x, y: yMax, area: aBar });
+  const bars = [];
+  for (let i = 0; i < nx; i++) {
+    const x = dEdge + (i / (nx - 1)) * (b - 2 * dEdge);
+    bars.push({ x, y: dEdge, area: aBar });
+    bars.push({ x, y: h - dEdge, area: aBar });
   }
-  const nMid = Math.max(0, nY - 2);
-  for (let j = 1; j <= nMid; j++) {
-    const y = yMin + (j / (nMid + 1)) * (yMax - yMin);
-    bars.push({ x: xMin, y, area: aBar });
-    bars.push({ x: xMax, y, area: aBar });
+  for (let j = 1; j < ny - 1; j++) {
+    const y = dEdge + (j / (ny - 1)) * (h - 2 * dEdge);
+    bars.push({ x: dEdge, y, area: aBar });
+    bars.push({ x: b - dEdge, y, area: aBar });
   }
   return bars;
 }
 
-export function computeNMEnvelope(widthB, depthH, barCoords, fcu, fy) {
-  const sb = getStressBlockParams(fcu);
-  const fyd = 0.87 * fy;
-  const Asc = barCoords.reduce((acc, b) => acc + b.area, 0);
-  const Ac = widthB * depthH;
+// Working-Load Permissible Stress / Load-Factor N–M Interaction Envelope
+// Concrete compressive stress = pcc over s = min(H, 0.85·x); steel clamped to [-pst, +psc]
+export function computeWorkingNMEnvelope(B, H, barPositions, fcu, fy, windCase = false) {
+  const conc = getConcretePermissibleStresses(fcu, windCase);
+  const stl = getSteelPermissibleStresses(fy, windCase);
+  const { pcc } = conc;
+  const { pst, psc } = stl;
+  const epsRef = 0.0020; // Working-level strain profile matching balanced neutral axis
+  const Es = 200000;
 
-  const Nuz_kN = (sb.fcd * (Ac - Asc) + fyd * Asc) / 1000;
-  const Ncap_kN = (0.4 * fcu * (Ac - Asc) + 0.75 * fy * Asc) / 1000; // Cl. 3.8.4.3 Eq. 38
+  const Asc = barPositions.reduce((s, p) => s + p.area, 0);
+  const Ac = B * H;
+  const P0_N = pcc * (Ac - Asc) + psc * Asc; // Pure concentric permissible axial load
+  const Nt_N = -pst * Asc;                   // Pure working tension
 
-  const points = [{ N: -(fyd * Asc) / 1000, M: 0 }];
-  const xRatios = [0.06, 0.10, 0.14, 0.18, 0.22, 0.26, 0.30, 0.35, 0.40, 0.45, 0.50, 0.55, 0.60, 0.65, 0.70, 0.75, 0.82, 0.90, 1.00, 1.15, 1.35, 1.65, 2.20];
-
-  let Nbal_kN = 0.25 * fcu * Ac / 1000;
-  let maxM = 0;
+  const rawPoints = [{ N: +(Nt_N / 1000).toFixed(1), M: 0, x: 0 }];
+  const xRatios = [
+    0.06, 0.10, 0.14, 0.18, 0.22, 0.26, 0.30, 0.35, 0.40, 0.45,
+    0.50, 0.55, 0.60, 0.65, 0.70, 0.75, 0.82, 0.90, 1.00, 1.15, 1.35, 1.65, 2.20
+  ];
 
   for (const r of xRatios) {
-    const x = r * depthH;
-    const s = Math.min(depthH, sb.lambdaS * x);
-    const Fc = sb.fcd * widthB * s;
-    const Mc = Fc * (depthH / 2 - s / 2);
+    const x = r * H;
+    const s = Math.min(H, 0.85 * x);
+    const Fc = pcc * B * s;
+    const Mc = Fc * (H / 2 - s / 2);
 
-    let FsTotal = 0, MsTotal = 0;
-    for (const bar of barCoords) {
-      const eps = sb.ecu * ((x - bar.dist) / x);
-      const stress = Math.max(-fyd, Math.min(fyd, eps * ES));
-      const concDisp = bar.dist <= s ? sb.fcd : 0;
-      const Fbar = bar.area * (stress - concDisp);
-      FsTotal += Fbar;
-      MsTotal += Fbar * (depthH / 2 - bar.dist);
+    let FsTot = 0;
+    let MsTot = 0;
+    for (const bar of barPositions) {
+      const eps = epsRef * ((x - bar.dist) / x);
+      const fs = Math.max(-pst, Math.min(psc, eps * Es));
+      const fConcDisplaced = bar.dist <= s ? pcc : 0;
+      const Fbar = bar.area * (fs - fConcDisplaced);
+      FsTot += Fbar;
+      MsTot += Fbar * (H / 2 - bar.dist);
     }
-    const N_kN = (Fc + FsTotal) / 1000;
-    const M_kNm = Math.max(0, (Mc + MsTotal) / 1e6);
-    if (M_kNm > maxM) { maxM = M_kNm; Nbal_kN = Math.max(0, N_kN); }
-    points.push({ N: +N_kN.toFixed(1), M: +M_kNm.toFixed(1) });
+    const N_kN = (Fc + FsTot) / 1000;
+    const M_kNm = Math.max(0, (Mc + MsTot) / 1e6);
+    rawPoints.push({ N: +N_kN.toFixed(1), M: +M_kNm.toFixed(1), x: +x.toFixed(1) });
   }
-  points.push({ N: +Nuz_kN.toFixed(1), M: 0 });
-  points.sort((a, b) => a.N - b.N);
+  rawPoints.push({ N: +(P0_N / 1000).toFixed(1), M: 0, x: H * 3 });
 
-  return { points, Nuz_kN: +Nuz_kN.toFixed(1), Ncap_kN: +Ncap_kN.toFixed(1), Nbal_kN: +Nbal_kN.toFixed(1), Mmax_kNm: +maxM.toFixed(1) };
+  let balPt = rawPoints[0];
+  for (const pt of rawPoints) if (pt.M > balPt.M) balPt = pt;
+
+  return {
+    points: rawPoints,
+    Nuz_kN: +(P0_N / 1000).toFixed(1),
+    Ncap_kN: +(P0_N / 1000).toFixed(1),
+    Nbal_kN: Math.max(0, balPt.N),
+    Mbal_kNm: balPt.M
+  };
 }
 
 export function getMomentCapacityAtN(envelope, N_kN) {
   const pts = envelope.points;
   if (N_kN > envelope.Nuz_kN || N_kN < pts[0].N) return 0;
-  let bestM = 0;
   for (let i = 0; i < pts.length - 1; i++) {
-    const p1 = pts[i], p2 = pts[i + 1];
-    if ((N_kN >= p1.N && N_kN <= p2.N) || (N_kN >= p2.N && N_kN <= p1.N)) {
-      const denom = p2.N - p1.N;
-      const mVal = Math.abs(denom) < 1e-6 ? Math.max(p1.M, p2.M) : p1.M + ((N_kN - p1.N) / denom) * (p2.M - p1.M);
-      if (mVal > bestM) bestM = mVal;
+    const a = pts[i], b = pts[i + 1];
+    if ((N_kN >= a.N && N_kN <= b.N) || (N_kN >= b.N && N_kN <= a.N)) {
+      const dN = b.N - a.N;
+      if (Math.abs(dN) < 1e-3) return Math.max(a.M, b.M);
+      const f = (N_kN - a.N) / dN;
+      return Math.max(0, a.M + f * (b.M - a.M));
     }
   }
-  return Math.max(0, bestM);
-}
-
-// HK CoP Concrete 1987 Table 3.24 — Biaxial Bending Coefficient beta
-export function getBiaxialBeta(N_kN, b, h, fcu) {
-  const ratio = (N_kN * 1000) / Math.max(1, b * h * fcu);
-  if (ratio <= 0) return 1.0;
-  if (ratio >= 0.6) return 0.30;
-  const tbl = [[0.0, 1.00], [0.1, 0.88], [0.2, 0.77], [0.3, 0.65], [0.4, 0.53], [0.5, 0.42], [0.6, 0.30]];
-  for (let i = 0; i < tbl.length - 1; i++) {
-    if (ratio >= tbl[i][0] && ratio <= tbl[i + 1][0]) {
-      const t = (ratio - tbl[i][0]) / (tbl[i + 1][0] - tbl[i][0]);
-      return +(tbl[i][1] + t * (tbl[i + 1][1] - tbl[i][1])).toFixed(3);
-    }
-  }
-  return 0.30;
+  return 0;
 }
 
 export function checkColumnCoP1987(inputs) {
@@ -104,17 +109,18 @@ export function checkColumnCoP1987(inputs) {
     fcu = 35,
     fy = 460,
     fyv = 250,
+    windCase = false,
     cover = 40,
     b = 500,
     h = 600,
-    l0_m = 4.0,
+    l0_m = 4.2,
     bracing = 'braced',
     betaX = 0.85,
     betaY = 0.85,
-    N_kN = 2800,
-    Mx_kNm = 180,
-    My_kNm = 95,
-    Vx_kN = 110,
+    N_kN = 2100,    // Working Axial Compression P (SLS, unfactored)
+    Mx_kNm = 130,   // Working Major Moment Mx (SLS, unfactored)
+    My_kNm = 65,    // Working Minor Moment My (SLS, unfactored)
+    Vx_kN = 75,     // Working Shear Vx (SLS, unfactored)
     nX = 4,
     nY = 4,
     barDia = 25,
@@ -122,158 +128,198 @@ export function checkColumnCoP1987(inputs) {
     linkSpacing = 200
   } = inputs;
 
-  const pre = barPrefix(fy);
-  const preL = barPrefix(fyv);
+  const conc = getConcretePermissibleStresses(fcu, windCase);
+  const stl = getSteelPermissibleStresses(fy, windCase);
+  const stlV = getSteelPermissibleStresses(fyv, windCase);
+  const pre = stl.prefix;
+  const preL = stlV.prefix;
+  const { pcc, pv, pvMax } = conc;
+  const { pst, psc } = stl;
+  const psv = stlV.psv;
+
   const Ac = b * h;
   const bars = buildColumnBarLayout(b, h, cover, linkDia, barDia, nX, nY);
   const totalBars = bars.length;
   const Asc = bars.reduce((s, x) => s + x.area, 0);
   const rhoPct = (100 * Asc) / Ac;
 
-  const envX = computeNMEnvelope(b, h, bars.map(p => ({ dist: p.y, area: p.area })), fcu, fy);
-  const envY = computeNMEnvelope(h, b, bars.map(p => ({ dist: p.x, area: p.area })), fcu, fy);
+  // Working-Load N-M Envelopes (both axes)
+  const envX = computeWorkingNMEnvelope(b, h, bars.map(p => ({ dist: p.y, area: p.area })), fcu, fy, windCase);
+  const envY = computeWorkingNMEnvelope(h, b, bars.map(p => ({ dist: p.x, area: p.area })), fcu, fy, windCase);
 
-  // 1. SLENDERNESS & ADDITIONAL MOMENTS (Cl. 3.8.1.3 & Cl. 3.8.3)
+  // 1. SLENDERNESS & TABLE 3.9 REDUCTION COEFFICIENT Cr
   const lex_mm = betaX * l0_m * 1000;
   const ley_mm = betaY * l0_m * 1000;
   const slendX = lex_mm / h;
   const slendY = ley_mm / b;
-  const shortLimit = bracing === 'braced' ? 15 : 10;
-  const maxSlendLimit = 60;
-  const isSlenderX = slendX > shortLimit;
-  const isSlenderY = slendY > shortLimit;
-  const isSlender = isSlenderX || isSlenderY;
+  const slendMax = Math.max(slendX, slendY);
+  const Cr = getLongColumnReductionCr(slendMax);
+  const isSlender = slendMax > 15;
+  const maxSlendLimit = 57;
 
-  const Kx = Math.min(1.0, Math.max(0.1, (envX.Nuz_kN - N_kN) / Math.max(1, envX.Nuz_kN - envX.Nbal_kN)));
-  const Ky = Math.min(1.0, Math.max(0.1, (envY.Nuz_kN - N_kN) / Math.max(1, envY.Nuz_kN - envY.Nbal_kN)));
-  const betaAx = (1 / 2000) * Math.pow(lex_mm / Math.min(b, h), 2);
-  const betaAy = (1 / 2000) * Math.pow(ley_mm / Math.min(b, h), 2);
-  const MaddX_kNm = (N_kN * (isSlenderX ? betaAx * Kx * h : 0)) / 1000;
-  const MaddY_kNm = (N_kN * (isSlenderY ? betaAy * Ky * b : 0)) / 1000;
+  // Minimum eccentricity check (min 0.05*h or 20mm)
+  const MminX = (N_kN * Math.min(0.05 * h, 20)) / 1000;
+  const MminY = (N_kN * Math.min(0.05 * b, 20)) / 1000;
+  const MdesX = Math.max(Math.abs(Mx_kNm), MminX);
+  const MdesY = Math.max(Math.abs(My_kNm), MminY);
 
-  const eminX = Math.min(0.05 * h, 20);
-  const eminY = Math.min(0.05 * b, 20);
-  const MminX_kNm = (N_kN * eminX) / 1000;
-  const MminY_kNm = (N_kN * eminY) / 1000;
+  // 2. WORKING-LOAD BIAXIAL INTERACTION (Reduced by Table 3.9 Cr)
+  const P0_short_kN = envX.Ncap_kN;
+  const P_allow_kN = +(Cr * P0_short_kN).toFixed(1);
+  // Equivalent short-column axial load P_eq = N / Cr for N-M envelope lookup
+  const Neq_kN = Cr > 0.01 ? N_kN / Cr : 1e9;
+  const McapX_short = getMomentCapacityAtN(envX, Neq_kN);
+  const McapY_short = getMomentCapacityAtN(envY, Neq_kN);
+  const McapX_allow = +(Cr * McapX_short).toFixed(1);
+  const McapY_allow = +(Cr * McapY_short).toFixed(1);
 
-  const MdesX = Math.max(Math.abs(Mx_kNm) + MaddX_kNm, MminX_kNm);
-  const MdesY = Math.max(Math.abs(My_kNm) + MaddY_kNm, MminY_kNm);
-
-  // 2. BIAXIAL INTERACTION (Cl. 3.8.4.5 & Table 3.24)
+  // Scaled display envelope (multiplied by Cr for chart display!)
   const dEdge = cover + linkDia + barDia / 2;
   const hPrime = h - dEdge;
   const bPrime = b - dEdge;
-  const betaBiax = getBiaxialBeta(N_kN, b, h, fcu);
+  const isMajorX = (MdesX / Math.max(1, McapX_allow || 1)) >= (MdesY / Math.max(1, McapY_allow || 1));
+  const rawActiveEnv = isMajorX ? envX : envY;
+  const activeEnv = {
+    ...rawActiveEnv,
+    Nuz_kN: +(Cr * rawActiveEnv.Nuz_kN).toFixed(1),
+    Ncap_kN: +(Cr * rawActiveEnv.Ncap_kN).toFixed(1),
+    points: rawActiveEnv.points.map(pt => ({ ...pt, N: +(Cr * pt.N).toFixed(1), M: +(Cr * pt.M).toFixed(1) }))
+  };
 
-  let biaxialAxis, Meq_kNm, Mcap_kNm, activeEnv;
-  if (MdesX / hPrime >= MdesY / bPrime) {
-    biaxialAxis = 'x-x (Major)';
-    Meq_kNm = MdesX + betaBiax * (hPrime / bPrime) * MdesY;
-    Mcap_kNm = getMomentCapacityAtN(envX, N_kN);
-    activeEnv = envX;
+  let urNM;
+  if (Cr <= 0.01 || N_kN > P_allow_kN) {
+    urNM = Cr <= 0.01 ? 9.99 : +(N_kN / Math.max(1, P_allow_kN)).toFixed(3);
   } else {
-    biaxialAxis = 'y-y (Minor)';
-    Meq_kNm = MdesY + betaBiax * (bPrime / hPrime) * MdesX;
-    Mcap_kNm = getMomentCapacityAtN(envY, N_kN);
-    activeEnv = envY;
+    const rX = McapX_allow > 0.1 ? MdesX / McapX_allow : (MdesX > 0 ? 9.99 : 0);
+    const rY = McapY_allow > 0.1 ? MdesY / McapY_allow : (MdesY > 0 ? 9.99 : 0);
+    urNM = Math.max(N_kN / Math.max(1, P_allow_kN), rX + rY);
   }
 
-  const urAxialMax = N_kN / Math.max(1, envX.Ncap_kN);
-  const urBending = N_kN > envX.Nuz_kN ? 9.99 : (Mcap_kNm > 0.1 ? Meq_kNm / Mcap_kNm : (Meq_kNm > 0 ? 9.99 : urAxialMax));
-  const urNM = Math.max(urAxialMax > 1.0 && Meq_kNm <= MminX_kNm ? urAxialMax : 0, urBending);
-
-  // 3. COLUMN SHEAR (Cl. 3.8.4.6 — vmax = 5.0 MPa)
-  const dCol = h - dEdge;
-  const v = (Math.abs(Vx_kN) * 1000) / (b * dCol);
-  const vMax = getMaxShearStress(fcu);
-  const vcBase = calcConcreteShearVc(Asc / 2, b, dCol, fcu, true).vc;
-  const mhRatio = MdesX > 1 ? Math.min(1.0, (Math.abs(Vx_kN) * (h / 1000)) / MdesX) : 0;
-  const vcEnh = Math.min(vMax - vcBase, 0.6 * ((N_kN * 1000) / Ac) * mhRatio);
-  const vcPrime = +(vcBase + Math.max(0, vcEnh)).toFixed(3);
-
+  // 3. COLUMN WORKING SHEAR (Table 3.1 pv, max 4*pv)
+  const laCol = 0.85 * hPrime;
+  const v = (Math.abs(Vx_kN) * 1000) / Math.max(1, b * laCol);
   const AsvSvProv = (2 * barArea(linkDia)) / Math.max(1, linkSpacing);
-  const AsvSvReq = v > vcPrime + 0.4 ? (b * (v - vcPrime)) / (0.87 * fyv) : 0;
-  const urShear = Math.max(v / vMax, AsvSvReq > 0 ? AsvSvReq / Math.max(0.01, AsvSvProv) : v / Math.max(0.1, vcPrime + 0.4));
+  const AsvSvReq = v > pv ? (Math.abs(Vx_kN) * 1000) / (psv * laCol) : 0;
+  const urShear = Math.max(v / pvMax, AsvSvReq > 0 ? AsvSvReq / Math.max(0.01, AsvSvProv) : v / pv);
 
-  // 4. HK CoP 1987 COLUMN DETAILING (Cl. 3.12.5.3: 0.8% min, 6.0% max)
+  // 4. HK CoP 1987 COLUMN DETAILING (0.8% min – 6.0% max)
   const minRho = 0.8;
-  const maxRho = 6.0; // HK CoP 1987 Cl. 3.12.6: 6.0% vertically cast (8.0% at laps)
+  const maxRho = 6.0;
   const minLinkDia = Math.max(6, Math.ceil(barDia / 4));
   const maxLinkSp = Math.min(12 * barDia, b, h, 300);
   const detIssues = [];
-  if (rhoPct < minRho) detIssues.push(`ρ = ${rhoPct.toFixed(2)}% < HK 1987 min 0.8%`);
+  if (rhoPct < minRho) detIssues.push(`ρ = ${rhoPct.toFixed(2)}% < min 0.8%`);
   if (rhoPct > maxRho) detIssues.push(`ρ = ${rhoPct.toFixed(2)}% > max 6.0%`);
   if (linkDia < minLinkDia) detIssues.push(`Link Ø${linkDia} < min Ø${minLinkDia}`);
   if (linkSpacing > maxLinkSp) detIssues.push(`Link spacing ${linkSpacing} > max ${maxLinkSp} mm`);
-  if (Math.max(slendX, slendY) > maxSlendLimit) detIssues.push(`Slenderness > max ${maxSlendLimit}`);
+  if (slendMax >= maxSlendLimit) detIssues.push(`Slenderness ${slendMax.toFixed(1)} ≥ max 57 (Table 3.9)`);
   const detailingPass = detIssues.length === 0;
+  const urDet = detailingPass ? Math.min(0.95, rhoPct / maxRho) : 1.05;
 
-  const nRatioBiax = (N_kN * 1000) / Math.max(1, b * h * fcu);
   const formulaSheets = {
     slenderness: [
       {
-        label: 'Effective Heights & Slenderness Classification (Cl. 3.8.1.3)',
-        formula: 'l_ex = β_x·l_0 ;  l_ey = β_y·l_0 ;  Short if l_e/h ≤ 15 (braced) or 10 (unbraced)',
-        sub: `l_ex = ${Math.round(lex_mm)} mm (l_ex/h = ${slendX.toFixed(1)}), l_ey = ${Math.round(ley_mm)} mm (l_ey/b = ${slendY.toFixed(1)}) vs limit ${shortLimit} → ${isSlender ? 'SLENDER' : 'SHORT'}`
+        label: 'Effective Heights & Table 3.9 Long Column Reduction Coefficient Cr',
+        formula: 'l_ex = β_x·l_0 ;  l_ey = β_y·l_0 ;  C_r = Table 3.9(max(l_ex/h, l_ey/b))',
+        sub: `l_ex/h = ${slendX.toFixed(1)}, l_ey/b = ${slendY.toFixed(1)} → max λ = ${slendMax.toFixed(1)} (${isSlender ? 'LONG COLUMN' : 'SHORT COLUMN'}) → C_r = ${Cr.toFixed(3)}`
       },
       {
-        label: 'Additional Slender Moments & Factor K (Cl. 3.8.3)',
-        formula: 'K = (N_uz − N)/(N_uz − N_bal) ≤ 1.0 ;  a_u = β_a·K·h ;  M_add = N·a_u',
-        sub: `Kx = ${Kx.toFixed(3)}, Ky = ${Ky.toFixed(3)} → M_add,x = ${MaddX_kNm.toFixed(1)} kNm, M_add,y = ${MaddY_kNm.toFixed(1)} kNm`
-      },
-      {
-        label: 'Minimum Eccentricity & Total Design Moments (Cl. 3.8.2.4)',
-        formula: 'e_min = min(0.05·h, 20 mm) ;  M_des = max(|M| + M_add, N·e_min)',
-        sub: `M_min,x = ${MminX_kNm.toFixed(1)}, M_min,y = ${MminY_kNm.toFixed(1)} → M_des,x = ${MdesX.toFixed(1)} kNm, M_des,y = ${MdesY.toFixed(1)} kNm`
+        label: 'Short & Reduced Permissible Concentric Load P_allow (Cl. 3.3)',
+        formula: 'P_0 = p_cc·(Ac − Asc) + p_sc·Asc ;  P_allow = C_r · P_0',
+        sub: `pcc = ${pcc}, psc = ${psc} MPa → P_0 = ${P0_short_kN} kN → P_allow = ${Cr.toFixed(3)}×${P0_short_kN} = ${P_allow_kN} kN (vs Working P = ${N_kN} kN)`
       }
     ],
     biaxial: [
       {
-        label: 'Squash Load Nuz & Short Column Axial Cap (Cl. 3.8.4.3 Eq. 38)',
-        formula: 'N_uz = 0.45·fcu·(Ac − Asc) + 0.87·fy·Asc ;  N_cap = 0.4·fcu·Ac + 0.75·fy·Asc',
-        sub: `Ac = ${Ac} mm², Asc = ${Math.round(Asc)} mm² (${totalBars}${pre}${barDia}) → N_uz = ${envX.Nuz_kN} kN, N_cap = ${envX.Ncap_kN} kN`
+        label: 'Working Design Moments (incl. Min Eccentricity e_min = min(0.05h, 20 mm))',
+        formula: 'M_des,x = max(|M_x|, P·e_min,x) ;  M_des,y = max(|M_y|, P·e_min,y)',
+        sub: `M_des,x = ${MdesX.toFixed(1)} kNm, M_des,y = ${MdesY.toFixed(1)} kNm`
       },
       {
-        label: 'Biaxial Coefficient β (Table 3.24) & Equivalent Moment (Cl. 3.8.4.5)',
-        formula: biaxialAxis.startsWith('x')
-          ? 'N/(b·h·fcu) → β ;  M_eq,x = M_des,x + β·(h\'/b\')·M_des,y ≤ M_cap,x(N)'
-          : 'N/(b·h·fcu) → β ;  M_eq,y = M_des,y + β·(b\'/h\')·M_des,x ≤ M_cap,y(N)',
-        sub: `N/(b·h·fcu) = ${nRatioBiax.toFixed(3)} → β = ${betaBiax}; h' = ${hPrime.toFixed(1)}, b' = ${bPrime.toFixed(1)} mm → M_eq = ${Meq_kNm.toFixed(1)} kNm vs M_cap(N) = ${Mcap_kNm.toFixed(1)} kNm (UR = ${urNM.toFixed(3)})`
+        label: 'Working-Load Biaxial Interaction Check (Table 3.9 Cr Applied)',
+        formula: 'UR_NM = M_des,x / (C_r·M_cap,x(P/C_r)) + M_des,y / (C_r·M_cap,y(P/C_r)) ≤ 1.0',
+        sub: `M_cap,x = ${McapX_allow} kNm, M_cap,y = ${McapY_allow} kNm → ${MdesX.toFixed(1)}/${McapX_allow} + ${MdesY.toFixed(1)}/${McapY_allow} = ${urNM.toFixed(3)}`
       }
     ],
     shear: [
       {
-        label: 'Column Shear Stress & Axial-Enhanced vc\' (Cl. 3.8.4.6, vmax ≤ 5.0 MPa)',
-        formula: 'v = V / (b·d) ≤ v_max = min(0.8·√fcu, 5.0) ;  v_c\' = v_c + 0.6·(N/Ac)·(V·h/M)',
-        sub: `v = (${Math.abs(Vx_kN)}×10³)/(${b}×${dCol.toFixed(1)}) = ${v.toFixed(2)} MPa (≤ ${vMax}); v_c = ${vcBase} → v_c' = ${vcPrime} MPa; Links ${preL}${linkDia}@${linkSpacing}: Req/Prov = ${AsvSvReq.toFixed(3)}/${AsvSvProv.toFixed(3)} mm²/mm`
+        label: 'Column Working Shear Check (Table 3.1 pv, max 4·pv)',
+        formula: 'v = V_x / (b · 0.85·h\') ≤ p_v  (if v > p_v, Asv/sv = V_x / (p_sv·0.85·h\'))',
+        sub: `v = ${v.toFixed(2)} MPa vs p_v = ${pv} MPa (4·p_v = ${pvMax} MPa); Links Req = ${AsvSvReq.toFixed(3)} vs Prov ${preL}${linkDia}@${linkSpacing} (${AsvSvProv.toFixed(3)} mm²/mm)`
       }
     ],
     detailing: [
       {
-        label: 'HK CoP Concrete 1987 Column Steel Ratio & Links (Cl. 3.12.5.3 & 3.12.6)',
-        formula: '0.8% ≤ ρ = 100·Asc/(b·h) ≤ 6.0% ;  Ø_link ≥ max(Ø/4, 6) ;  s_v ≤ min(12·Ø, b, h, 300)',
-        sub: `ρ = ${rhoPct.toFixed(2)}% (${Math.round(Asc)}/${Ac} mm²); Links ${preL}${linkDia}@${linkSpacing} mm (min Ø${minLinkDia}, max s_v=${maxLinkSp} mm)`
+        label: 'HK CoP 1987 Column Detailing (0.8% ≤ ρ ≤ 6.0%)',
+        formula: '0.8% ≤ 100·Asc/(b·h) ≤ 6.0% ;  Ø_link ≥ max(6, Ø/4) ;  s_v ≤ min(12Ø, b, h, 300)',
+        sub: `ρ = ${rhoPct.toFixed(2)}% (${totalBars}${pre}${barDia}, Asc = ${Math.round(Asc)} mm²); Links ${preL}${linkDia}@${linkSpacing} mm (max ${maxLinkSp} mm)`
       }
     ]
   };
 
   const checks = [
-    { key: `N–M Biaxial (${biaxialAxis}) (Cl. 3.8.4.5)`, ur: urNM },
-    { key: 'Column Shear (Cl. 3.8.4.6)', ur: urShear },
-    { key: 'HK 1987 Detailing & Slenderness (Cl. 3.12.5)', ur: detailingPass ? Math.min(0.95, rhoPct / maxRho) : 1.05 }
+    { key: 'Working-Load N–M Biaxial (Cl. 3.3 / Tbl 3.9)', ur: urNM },
+    { key: 'Column Working Shear (Table 3.1)', ur: urShear },
+    { key: 'Column Detailing (0.8%–6.0%)', ur: urDet }
   ];
   let governing = checks[0];
   for (const c of checks) if (c.ur > governing.ur) governing = c;
 
   return {
     element: 'column',
+    material: { fcu, fy, fyv, windCase, ...conc, pst, psc, psv },
     geometry: { b, h, cover, l0_m, bracing, betaX, betaY, Ac, hPrime: +hPrime.toFixed(1), bPrime: +bPrime.toFixed(1) },
-    rebar: { bars, totalBars, barDia, linkDia, linkSpacing, Asc: Math.round(Asc), rhoPct: +rhoPct.toFixed(2), minLinkDia, maxLinkSp },
-    slenderness: { lex_mm: Math.round(lex_mm), ley_mm: Math.round(ley_mm), slendX: +slendX.toFixed(1), slendY: +slendY.toFixed(1), shortLimit, isSlenderX, isSlenderY, isSlender, Kx: +Kx.toFixed(3), Ky: +Ky.toFixed(3), MaddX_kNm: +MaddX_kNm.toFixed(1), MaddY_kNm: +MaddY_kNm.toFixed(1), MminX_kNm: +MminX_kNm.toFixed(1), MminY_kNm: +MminY_kNm.toFixed(1), MdesX: +MdesX.toFixed(1), MdesY: +MdesY.toFixed(1) },
-    biaxial: { N_kN, betaBiax, biaxialAxis, Meq_kNm: +Meq_kNm.toFixed(1), Mcap_kNm: +Mcap_kNm.toFixed(1), Nuz_kN: envX.Nuz_kN, Ncap_kN: envX.Ncap_kN, Nbal_kN: activeEnv.Nbal_kN, activeEnv, envX, envY, ur: +urNM.toFixed(3), pass: urNM <= 1.0 },
-    shear: { v: +v.toFixed(2), vMax, vcBase, vcPrime, AsvSvReq: +AsvSvReq.toFixed(3), AsvSvProv: +AsvSvProv.toFixed(3), ur: +urShear.toFixed(3), pass: urShear <= 1.0 },
-    detailing: { pass: detailingPass, issues: detIssues, minRho, maxRho, minLinkDia, maxLinkSp },
+    rebar: { nX, nY, barDia, linkDia, linkSpacing, totalBars, Asc: Math.round(Asc), rhoPct: +rhoPct.toFixed(2), bars },
+    slenderness: {
+      lex_mm: Math.round(lex_mm),
+      ley_mm: Math.round(ley_mm),
+      slendX: +slendX.toFixed(1),
+      slendY: +slendY.toFixed(1),
+      slendMax: +slendMax.toFixed(1),
+      shortLimit: 15,
+      maxSlendLimit,
+      Cr,
+      isSlender,
+      MminX_kNm: +MminX.toFixed(1),
+      MminY_kNm: +MminY.toFixed(1),
+      MdesX: +MdesX.toFixed(1),
+      MdesY: +MdesY.toFixed(1)
+    },
+    biaxial: {
+      N_kN,
+      biaxialAxis: isMajorX ? 'x-x (Major)' : 'y-y (Minor)',
+      Meq_kNm: +(isMajorX ? MdesX : MdesY).toFixed(1),
+      Mcap_kNm: isMajorX ? McapX_allow : McapY_allow,
+      McapX_allow,
+      McapY_allow,
+      Nuz_kN: P0_short_kN,
+      Ncap_kN: P_allow_kN,
+      Nbal_kN: +(Cr * rawActiveEnv.Nbal_kN).toFixed(1),
+      activeEnv,
+      envX,
+      envY,
+      ur: +urNM.toFixed(3),
+      pass: urNM <= 1.0 && N_kN <= P_allow_kN
+    },
+    shear: {
+      v: +v.toFixed(2),
+      pv,
+      vMax: pvMax,
+      AsvSvReq: +AsvSvReq.toFixed(3),
+      AsvSvProv: +AsvSvProv.toFixed(3),
+      ur: +urShear.toFixed(3),
+      pass: urShear <= 1.0 && v <= pvMax
+    },
+    detailing: {
+      pass: detailingPass,
+      issues: detIssues,
+      minRho, maxRho, minLinkDia, maxLinkSp
+    },
     formulaSheets,
-    summary: { pass: governing.ur <= 1.0 && detailingPass, maxUR: +governing.ur.toFixed(3), governingCheck: governing.key }
+    summary: {
+      pass: governing.ur <= 1.0 && detailingPass,
+      maxUR: +governing.ur.toFixed(3),
+      governingCheck: governing.key
+    }
   };
 }
