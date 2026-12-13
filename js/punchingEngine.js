@@ -1,6 +1,6 @@
 // HKBD Code of Practice for the Structural Use of Concrete 1987 (Working Stress / SLS Design)
 // Flat Slab Punching Shear Engine — Clause 3.7.6 (Critical Perimeter at h/2 from Column Face)
-// Working Loads V & Mt (Unfactored SLS), Table 3.1 pv (max 4·pv at face, 2·pv with links), Table 3.2 psv
+// Working Loads V & Mt (Unfactored SLS), Cl. 3.7.6: v = V/(u·d1), unreinforced limit 0.8·pv, ceiling 3.5·pv
 
 import {
   barArea,
@@ -36,11 +36,10 @@ export function checkPunchingCoP1987(inputs) {
   const { pv, pvMax } = conc;
   const { psv } = stlV;
 
-  // Effective depths & working-stress shear lever arm la = 0.87 * d
+  // Effective depths (Cl. 3.7.6 uses average effective depth d1 directly, NOT 0.87·d)
   const dx = h - cover - diaX / 2;
   const dy = h - cover - diaX - diaY / 2;
   const d = (dx + dy) / 2;
-  const la = 0.87 * d;
 
   const AsX = areaPerMeter(diaX, spacingX, 1);
   const AsY = areaPerMeter(diaY, spacingY, 1);
@@ -88,44 +87,44 @@ export function checkPunchingCoP1987(inputs) {
 
   const Veff_N = beta * Math.abs(V_kN) * 1000;
 
-  // 1. Column Face Shear Stress v0 <= 4*pv
-  const v0 = Veff_N / Math.max(1, u0 * la);
+  // 1. Column Face Shear Stress v0 = Veff / (u0 * d1) <= 3.5 * pv (Cl. 3.7.6)
+  const v0 = Veff_N / Math.max(1, u0 * d);
   const urFace = v0 / pvMax;
 
-  // 2. Critical Perimeter u1 (at h/2) Shear Stress v1 vs pv (Table 3.1)
-  const v1 = Veff_N / Math.max(1, u1 * la);
-  const needsLinks = v1 > pv;
-  const twoPv = +(2.0 * pv).toFixed(3);
-  const exceeds2pv = v1 > 2.0 * pv;
+  // 2. Critical Perimeter u1 (at h/2) Shear Stress v1 = Veff / (u1 * d1) vs 0.8 * pv (Cl. 3.7.6)
+  const v1 = Veff_N / Math.max(1, u1 * d);
+  const pvUnreinf = +(0.8 * pv).toFixed(3); // Cl. 3.7.6: without shear links, v <= 0.8 * pv
+  const needsLinks = v1 > pvUnreinf;
+  const maxReinfLimit = pvMax; // Cl. 3.7.6: upper limit 3.5 * pv
+  const exceedsMax = v1 > maxReinfLimit;
 
-  // 3. Punching Shear Links (CP 114 / HK 1987 Whole-Shear Rule across 2 inner rings when v1 > pv)
+  // 3. Punching Shear Links (when v1 > 0.8*pv, whole shear carried across 2 inner rings; cap 3.5*pv)
   let AsvReq1 = 0;
-  let linkFormula = `v1 ≤ pv (${pv} MPa) — No punching shear reinforcement required`;
+  let linkFormula = `v1 ≤ 0.8·pv (${pvUnreinf} MPa, Cl. 3.7.6) — No punching shear reinforcement required`;
   if (needsLinks) {
-    // Whole working shear carried across 2 inner shear link perimeters -> 0.5 * Veff / psv per ring
     AsvReq1 = (0.5 * Veff_N) / psv;
-    if (!exceeds2pv) {
-      linkFormula = `pv < v1 ≤ 2·pv: Whole shear by 2 inner rings → ΣAsv = 0.5·Veff / psv per ring`;
+    if (!exceedsMax) {
+      linkFormula = `0.8·pv < v1 ≤ 3.5·pv (Cl. 3.7.6): Punching links across 2 inner rings → ΣAsv = 0.5·Veff / psv per ring`;
     } else {
-      linkFormula = `FAIL: v1 > 2·pv (${twoPv} MPa) — Increase slab thickness h or add drop panel`;
+      linkFormula = `FAIL: v1 > 3.5·pv (${maxReinfLimit} MPa, Cl. 3.7.6) — Increase slab thickness h or add drop panel`;
     }
   }
 
-  // Trace successive outer perimeters at 0.5h + 0.5h*k until vk <= pv
+  // Trace successive outer perimeters at 0.5h + 0.5h*k until vk <= 0.8*pv
   const outerPerimeters = [];
-  if (needsLinks && !exceeds2pv) {
+  if (needsLinks && !exceedsMax) {
     let k = 1;
     let uk = u1;
     let vk = v1;
-    while (vk > pv && k <= 8) {
+    while (vk > pvUnreinf && k <= 8) {
       uk = u1 + k * perimIncrement;
-      vk = Veff_N / (uk * la);
+      vk = Veff_N / (uk * d);
       outerPerimeters.push({
         step: k,
         distFromFace_d: +(0.5 + 0.5 * k).toFixed(2),
         u_mm: Math.round(uk),
         v: +vk.toFixed(3),
-        needsReinf: vk > pv
+        needsReinf: vk > pvUnreinf
       });
       k++;
     }
@@ -137,17 +136,17 @@ export function checkPunchingCoP1987(inputs) {
 
   const AsvProvPerPerim = linksPerPerim * barArea(linkDia);
   const urLinks = needsLinks
-    ? (exceeds2pv ? Math.max(1.05, v1 / (2.0 * pv)) : AsvReq1 / Math.max(1, AsvProvPerPerim))
-    : v1 / pv;
+    ? (exceedsMax ? Math.max(1.05, v1 / maxReinfLimit) : AsvReq1 / Math.max(1, AsvProvPerPerim))
+    : v1 / pvUnreinf;
 
   const thinSlabWarn = needsLinks && h < 200;
 
   const formulaSheets = {
     face: [
       {
-        label: 'Average Effective Depth d & Working-Stress Shear Lever Arm la',
-        formula: 'd = (d_x + d_y) / 2 ;  l_a = 0.87 · d',
-        sub: `d_x = ${dx.toFixed(1)}, d_y = ${dy.toFixed(1)} → d = ${d.toFixed(1)} mm, l_a = ${la.toFixed(1)} mm (ρ_avg = ${rhoAvg.toFixed(2)}%)`
+        label: 'Average Effective Depth d₁ (Cl. 3.7.6)',
+        formula: 'd₁ = (d_x + d_y) / 2  (used directly in v = V / (u · d₁))',
+        sub: `d_x = ${dx.toFixed(1)}, d_y = ${dy.toFixed(1)} → d₁ = ${d.toFixed(1)} mm (ρ_avg = ${rhoAvg.toFixed(2)}%)`
       },
       {
         label: 'Effective Working Punching Load Veff (SLS — Unfactored)',
@@ -155,39 +154,39 @@ export function checkPunchingCoP1987(inputs) {
         sub: `β = ${beta.toFixed(3)} → V_eff = ${beta.toFixed(3)} × ${V_kN} = ${(Veff_N / 1000).toFixed(1)} kN`
       },
       {
-        label: 'Column Face Perimeter u0 & Maximum Shear Check (v0 ≤ 4·pv, Table 3.1)',
-        formula: 'v_0 = V_eff / (u_0 · l_a) ≤ 4 · p_v',
-        sub: `u_0 = ${Math.round(u0)} mm → v_0 = (${(Veff_N / 1000).toFixed(1)}×10³) / (${Math.round(u0)}×${la.toFixed(1)}) = ${v0.toFixed(3)} MPa ≤ ${pvMax} MPa (UR = ${urFace.toFixed(3)})`
+        label: 'Column Face Perimeter u0 & Maximum Shear Check (v0 ≤ 3.5·pv, Cl. 3.7.6)',
+        formula: 'v_0 = V_eff / (u_0 · d₁) ≤ 3.5 · p_v',
+        sub: `u_0 = ${Math.round(u0)} mm → v_0 = (${(Veff_N / 1000).toFixed(1)}×10³) / (${Math.round(u0)}×${d.toFixed(1)}) = ${v0.toFixed(3)} MPa ≤ ${pvMax} MPa (UR = ${urFace.toFixed(3)})`
       }
     ],
     perimeter1: [
       {
         label: 'HK CoP 1987 Cl. 3.7.6 Critical Perimeter u1 (at h/2 from Column Face)',
         formula: colShape === 'circular' && colLocation === 'interior'
-          ? 'u_1 = π·(D + h) ;  v_1 = V_eff / (u_1 · l_a)'
-          : 'u_1 = u_0 + k·h (4h int / 2h edge / 1h corner) ;  v_1 = V_eff / (u_1 · l_a)',
-        sub: `u_1 = ${Math.round(u1)} mm → v_1 = (${(Veff_N / 1000).toFixed(1)}×10³) / (${Math.round(u1)}×${la.toFixed(1)}) = ${v1.toFixed(3)} MPa`
+          ? 'u_1 = π·(D + h) ;  v_1 = V_eff / (u_1 · d₁)'
+          : 'u_1 = u_0 + k·h (4h int / 2h edge / 1h corner) ;  v_1 = V_eff / (u_1 · d₁)',
+        sub: `u_1 = ${Math.round(u1)} mm → v_1 = (${(Veff_N / 1000).toFixed(1)}×10³) / (${Math.round(u1)}×${d.toFixed(1)}) = ${v1.toFixed(3)} MPa`
       },
       {
-        label: 'Permissible Concrete Shear pv (Table 3.1) & 2·pv Ceiling',
-        formula: 'Table 3.1: p_v (MPa) ;  Reinforced ceiling = 2 · p_v',
-        sub: `C${fcu}: p_v = ${pv} MPa, 2·p_v = ${twoPv} MPa`
+        label: 'Permissible Punching Shear Limits (Cl. 3.7.6 & Table 3.1)',
+        formula: 'Unreinforced limit = 0.8 · p_v ;  Upper ceiling = 3.5 · p_v',
+        sub: `C${fcu}: p_v = ${pv} MPa → 0.8·p_v = ${pvUnreinf} MPa, 3.5·p_v = ${maxReinfLimit} MPa`
       },
       {
-        label: 'Punching Shear Links ΣAsv per Perimeter (Whole Shear Rule, Table 3.2 psv)',
+        label: 'Punching Shear Links ΣAsv per Perimeter (Cl. 3.7.6, Table 3.2 psv)',
         formula: needsLinks
-          ? 'ΣAsv = 0.5 · V_eff / p_sv  (per ring across 2 inner rings)'
-          : 'v_1 ≤ p_v → No punching shear reinforcement required',
+          ? 'ΣAsv = 0.5 · V_eff / p_sv  (per ring across 2 inner rings when v₁ > 0.8·p_v)'
+          : 'v_1 ≤ 0.8·p_v → No punching shear reinforcement required',
         sub: needsLinks
           ? `Required ΣAsv = ${Math.round(AsvReq1)} mm²/ring vs Provided ${linksPerPerim}-${linkPre}${linkDia} (${Math.round(AsvProvPerPerim)} mm²/ring, UR = ${urLinks.toFixed(3)}); Total rings = ${totalReinforcedPerimeters}`
-          : `v_1 = ${v1.toFixed(3)} ≤ p_v = ${pv} MPa (UR = ${(v1 / pv).toFixed(3)})`
+          : `v_1 = ${v1.toFixed(3)} ≤ 0.8·p_v = ${pvUnreinf} MPa (UR = ${(v1 / pvUnreinf).toFixed(3)})`
       }
     ]
   };
 
   const checks = [
-    { key: 'Column Face Shear v0 ≤ 4·pv (Table 3.1)', ur: urFace },
-    { key: needsLinks ? 'Punching Links & v1 ≤ 2·pv (Cl. 3.7.6)' : 'Critical Perimeter h/2: v1 ≤ pv (Cl. 3.7.6)', ur: urLinks }
+    { key: 'Column Face Shear v0 ≤ 3.5·pv (Cl. 3.7.6)', ur: urFace },
+    { key: needsLinks ? 'Punching Links & v1 ≤ 3.5·pv (Cl. 3.7.6)' : 'Critical Perimeter h/2: v1 ≤ 0.8·pv (Cl. 3.7.6)', ur: urLinks }
   ];
   if (thinSlabWarn) {
     checks.push({ key: 'Min Slab Thickness h ≥ 200mm for Links', ur: 200 / h });
@@ -200,7 +199,7 @@ export function checkPunchingCoP1987(inputs) {
     material: { fcu, fyv, windCase, ...conc, psv },
     geometry: {
       h, cover, colLocation, colShape, cx, cy: colShape === 'circular' ? cx : cy,
-      dx: +dx.toFixed(1), dy: +dy.toFixed(1), d: +d.toFixed(1), la: +la.toFixed(1),
+      dx: +dx.toFixed(1), dy: +dy.toFixed(1), d: +d.toFixed(1), la: +d.toFixed(1),
       u0: Math.round(u0), u1: Math.round(u1),
       rhoAvg: +rhoAvg.toFixed(2)
     },
@@ -218,11 +217,13 @@ export function checkPunchingCoP1987(inputs) {
     },
     perimeter1: {
       v1: +v1.toFixed(3),
-      vc: pv,
+      vc: pvUnreinf,
       pv,
-      twoVc: twoPv,
+      pvUnreinf,
+      twoVc: maxReinfLimit,
+      vMax: maxReinfLimit,
       needsLinks,
-      exceeds2vc: exceeds2pv,
+      exceeds2vc: exceedsMax,
       linkFormula,
       AsvReq1: Math.round(AsvReq1),
       AsvProvPerPerim: Math.round(AsvProvPerPerim),
@@ -230,11 +231,11 @@ export function checkPunchingCoP1987(inputs) {
       outerPerimeters,
       thinSlabWarn,
       ur: +urLinks.toFixed(3),
-      pass: !exceeds2pv && (!needsLinks || AsvProvPerPerim >= AsvReq1) && !thinSlabWarn
+      pass: !exceedsMax && (!needsLinks || AsvProvPerPerim >= AsvReq1) && !thinSlabWarn
     },
     formulaSheets,
     summary: {
-      pass: governing.ur <= 1.0 && !exceeds2pv && !thinSlabWarn,
+      pass: governing.ur <= 1.0 && !exceedsMax && !thinSlabWarn,
       maxUR: +governing.ur.toFixed(3),
       governingCheck: governing.key
     }

@@ -59,8 +59,8 @@ export function getConcretePermissibleStresses(fcu, windCase = false) {
     pcc: +(base.pcc * mult).toFixed(2),
     pcb: +(base.pcb * mult).toFixed(2),
     pv: +(base.pv * mult).toFixed(3),
-    pvMax: +(4.0 * base.pv * mult).toFixed(2),     // Pure shear ceiling 4 * pv
-    pvTorsMax: +(3.5 * base.pv * mult).toFixed(2), // Cl. 3.28 Combined shear + torsion ceiling 3.5 * pv
+    pvMax: +(3.5 * base.pv * mult).toFixed(3),     // Cl. 3.2.7 & Cl. 3.7.6 maximum shear ceiling 3.5 * pv
+    pvTorsMax: +(3.5 * base.pv * mult).toFixed(3), // Cl. 3.28 Combined shear + torsion ceiling 3.5 * pv
     pt: +(base.pt * mult).toFixed(3),
     pba: +(base.pba * mult).toFixed(3),
     pbl: +(base.pbl * mult).toFixed(3)
@@ -68,14 +68,14 @@ export function getConcretePermissibleStresses(fcu, windCase = false) {
 }
 
 // HKBD CoP Concrete 1987 Table 3.2 — Permissible Stresses in Steel Reinforcement (N/mm², Working Load SLS)
-// Grade 250 (R): pst = 140, psv = 140, psc = 135 MPa
+// Grade 250 (R): pst = 140, psv = 140, psc = 125 MPa
 // Grade 460 (T): pst = 230, psv = 175, psc = 175 MPa
 // Cl. 3.1.6 Wind increase: +25% up to absolute tensile cap of 250 MPa!
 export function getSteelPermissibleStresses(fy, windCase = false) {
   const isMild = Number(fy) <= 300;
   const basePst = isMild ? 140 : 230;
   const basePsv = isMild ? 140 : 175;
-  const basePsc = isMild ? 135 : 175;
+  const basePsc = isMild ? 125 : 175;
   const mult = windCase ? 1.25 : 1.0;
   return {
     fy: isMild ? 250 : 460,
@@ -85,6 +85,22 @@ export function getSteelPermissibleStresses(fy, windCase = false) {
     psv: +Math.min(250, basePsv * mult).toFixed(1),
     psc: +Math.min(250, basePsc * mult).toFixed(1)
   };
+}
+
+// HKBD CoP Concrete 1987 Cl. 3.2.7: Nominal shear links minimum ratio Asv/(bw*sv)
+// Grade 250 mild steel: 0.20% (0.0020); Grade 460 high-yield steel: 0.12% (0.0012)
+export function getNominalLinkRatio(fyv) {
+  return Number(fyv) <= 300 ? 0.0020 : 0.0012;
+}
+
+// HKBD CoP Concrete 1987 Cl. 3.1.9: Reduction factor for basic L/h span-to-overall-depth ratios
+// 0.90 if steel stress > 140 MPa OR concrete bending stress > 10 MPa; 0.85 if BOTH exceed
+export function getCl319SpanDepthFactor(pst, pcb) {
+  const steelOver = Number(pst) > 140.0 + 1e-9;
+  const concOver = Number(pcb) > 10.0 + 1e-9;
+  if (steelOver && concOver) return 0.85;
+  if (steelOver || concOver) return 0.90;
+  return 1.00;
 }
 
 // Cl. 3.1.4 Bond stress: Type 2 deformed high-yield bars (+40% over Table 3.1 plain bar pba)

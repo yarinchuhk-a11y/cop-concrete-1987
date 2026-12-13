@@ -51,7 +51,7 @@ const c30 = getConcretePermissibleStresses(30, false);
 near(c30.pcc, 7.5, 1e-6, 'C30 pcc = 7.5');
 near(c30.pcb, 10.0, 1e-6, 'C30 pcb = 10.0');
 near(c30.pv, 0.87, 1e-6, 'C30 pv = 0.87');
-near(c30.pvMax, 4 * 0.87, 0.01, 'C30 pvMax = 4*pv');
+near(c30.pvMax, 3.5 * 0.87, 0.01, 'C30 pvMax = 3.5*pv (Cl. 3.2.7)');
 near(c30.pvTorsMax, 3.5 * 0.87, 0.01, 'C30 pvTorsMax = 3.5*pv');
 
 const c45 = getConcretePermissibleStresses(45, false);
@@ -79,7 +79,7 @@ near(t460w.psc, 218.75, 0.1, 'T460 Wind psc = 1.25 * 175 = 218.8');
 const r250 = getSteelPermissibleStresses(250, false);
 near(r250.pst, 140, 1e-6, 'R250 pst = 140 MPa');
 near(r250.psv, 140, 1e-6, 'R250 psv = 140 MPa');
-near(r250.psc, 135, 1e-6, 'R250 psc = 135 MPa');
+near(r250.psc, 125, 1e-6, 'R250 psc = 125 MPa (Table 3.2)');
 
 const r250w = getSteelPermissibleStresses(250, true);
 near(r250w.pst, 175, 1e-6, 'R250 Wind pst = 1.25 * 140 = 175');
@@ -125,8 +125,25 @@ assert(beamRes.summary.pass, 'Beam B1 (SLS T460/R250) passes');
 near(beamRes.material.pcb, 10.0, 1e-4, 'Beam C30 pcb = 10.0 MPa');
 near(beamRes.material.pst, 230, 1e-4, 'Beam T460 pst = 230 MPa');
 near(beamRes.material.psv, 140, 1e-4, 'Beam R250 link psv = 140 MPa');
-near(beamRes.shear.vMax, 4 * 0.87, 0.01, 'Beam C30 vMax = 4*pv = 3.48 MPa');
-near(beamRes.deflection.allowSpanDepth, 25, 0.01, 'Continuous beam Table 3.3 allow L/h = 25');
+near(beamRes.shear.vMax, 3.5 * 0.87, 0.01, 'Beam C30 vMax = 3.5*pv = 3.045 MPa (Cl. 3.2.7)');
+near(beamRes.deflection.allowSpanDepth, 25 * 0.90, 0.01, 'Continuous beam C30/T460 Cl. 3.1.9 allow L/h = 25 * 0.90 = 22.5');
+// Audit Regression 1: bw=400, h=700, C30, V=792.2 kN must FAIL 3.5*pv ceiling
+const beamShearAudit = checkBeamCoP1987({ ...beamIn, fcu: 30, bw: 400, h: 700, cover: 35, linkDia: 10, diaBot: 25, V_kN: 792.2, M_kNm: 100 });
+assert(beamShearAudit.shear.v > beamShearAudit.shear.vMax && !beamShearAudit.shear.pass && !beamShearAudit.summary.pass, 'Audit regression: bw=400, h=700, C30, V=792.2 kN FAILS 3.5*pv ceiling');
+// Audit Regression 2: Cl. 3.2.7(1)(c) 0.5*pv < v <= pv requires half-shear links (0.5*V/(psv*d1)), NOT nominal
+const beamHalfShear = checkBeamCoP1987({ ...beamIn, fcu: 30, fyv: 460, bw: 350, h: 650, V_kN: 160, M_kNm: 100, linkLegs: 2, linkDia: 8, linkSpacing: 300 });
+assert(beamHalfShear.shear.v > 0.5 * beamHalfShear.shear.pv && beamHalfShear.shear.v <= beamHalfShear.shear.pv, 'Half-shear zone 0.5*pv < v <= pv triggered');
+const expHalfShearAsv = (0.5 * 160 * 1000) / (175 * beamHalfShear.geometry.d);
+near(beamHalfShear.shear.AsvSvReq, Math.max(0.0012 * 350, expHalfShearAsv), 0.005, 'Cl. 3.2.7(1)(c) half-shear links = MAX(nominal, 0.5*V/(psv*d1))');
+// Audit Regression 3: Nominal links Grade 250 = 0.20%, Grade 460 = 0.12%
+const beamNom250 = checkBeamCoP1987({ ...beamIn, fyv: 250, V_kN: 20 });
+const beamNom460 = checkBeamCoP1987({ ...beamIn, fyv: 460, V_kN: 20 });
+near(beamNom250.shear.AsvSvReq, 0.0020 * 350, 0.005, 'Nominal links Grade 250 = 0.20% bw');
+near(beamNom460.shear.AsvSvReq, 0.0012 * 350, 0.005, 'Nominal links Grade 460 = 0.12% bw');
+// Audit Regression 4: Cl. 3.1.9 continuous beam L/h=24 with pst>140 & pcb>10 => allow 21.25 => FAIL
+const beamLhAudit = checkBeamCoP1987({ ...beamIn, fcu: 35, fy: 460, h: 500, span_m: 12.0, support: 'continuous', M_kNm: 80, V_kN: 50 });
+near(beamLhAudit.deflection.allowSpanDepth, 21.25, 0.01, 'Audit regression: Cl. 3.1.9 cont beam pst>140 & pcb>10 => allow = 25*0.85 = 21.25');
+assert(!beamLhAudit.deflection.pass && !beamLhAudit.summary.pass, 'Audit regression: cont beam L/h = 24 FAILS 21.25 limit');
 assert(beamRes.torsion.active === false && beamRes.torsion.pass === true, 'Beam T=0 torsion inactive');
 assert(renderBeamSVG(beamIn, beamRes).includes('<svg'), 'Beam SVG renders');
 
@@ -169,12 +186,12 @@ const slabIn = {
 const slabRes = checkSlabCoP1987(slabIn);
 assert(slabRes.summary.pass, 'Slab S1 (SLS) passes');
 near(slabRes.loading.n_kPa, 1.0 * 5.6 + 1.0 * 3.0, 0.01, 'Slab working UDL w = 1.0*Gk + 1.0*Qk (UNFACTORED!)');
-near(slabRes.deflection.allowSpanDepth, 40, 0.01, 'Two-way continuous slab Table 3.3 lx/h = 40');
+near(slabRes.deflection.allowSpanDepth, 40 * 0.90, 0.01, 'Two-way continuous slab C30/T460 Cl. 3.1.9 allow lx/h = 36');
 assert(renderSlabSVG(slabIn, slabRes).includes('<svg'), 'Slab SVG renders');
 
 const slabCantIn = { ...slabIn, ref: 'CS1', slabType: 'one_way', oneWaySupport: 'cantilever', h: 200, lx_m: 1.8, ly_m: 5.0 };
 const slabCantRes = checkSlabCoP1987(slabCantIn);
-near(slabCantRes.deflection.allowSpanDepth, 12, 0.01, 'Cantilever slab Table 3.3 allow L/h = 12');
+near(slabCantRes.deflection.allowSpanDepth, 12 * 0.90, 0.01, 'Cantilever slab C30/T460 Cl. 3.1.9 allow L/h = 10.8');
 
 // ==================== 4. MODULE 3: RC COLUMN (WORKING P0, TABLE 3.9 Cr, WORKING N-M) ====================
 const colIn = {
@@ -228,13 +245,15 @@ assert(renderWallSVG(wallIn, wallRes).includes('<svg'), 'Wall SVG renders');
 // ==================== 6. MODULE 5: PUNCHING SHEAR (CL. 3.7.6 h/2 CRITICAL PERIMETER) ====================
 const punchIn = {
   ref: 'PS1', fcu: 35, fyv: 460, windCase: false, cover: 25, h: 275, colLocation: 'interior', colShape: 'rect',
-  cx: 500, cy: 500, V_kN: 480, Mt_kNm: 0, diaX: 16, spacingX: 150, diaY: 16, spacingY: 150,
+  cx: 500, cy: 500, V_kN: 420, Mt_kNm: 0, diaX: 16, spacingX: 150, diaY: 16, spacingY: 150,
   linkDia: 10, linksPerPerim: 16
 };
 const punchRes = checkPunchingCoP1987(punchIn);
-assert(punchRes.summary.pass, 'Punching PS1 (SLS) passes');
+assert(punchRes.summary.pass, 'Punching PS1 (SLS unreinforced <= 0.8*pv) passes');
 near(punchRes.geometry.u1, 2 * (500 + 275) + 2 * (500 + 275), 1, 'Cl. 3.7.6 critical perimeter u1 at h/2 = 2*(cx+h)+2*(cy+h)');
-near(punchRes.face.vMax, 4 * 0.90, 0.01, 'Punching C35 face limit = 4*pv = 3.60 MPa');
+near(punchRes.face.vMax, 3.5 * 0.90, 0.01, 'Punching C35 face limit = 3.5*pv = 3.15 MPa (Cl. 3.7.6)');
+near(punchRes.perimeter1.pvUnreinf, 0.8 * 0.90, 0.005, 'Punching C35 unreinforced limit = 0.8*pv = 0.72 MPa (Cl. 3.7.6)');
+near(punchRes.perimeter1.v1, (1.15 * 420 * 1000) / (punchRes.geometry.u1 * punchRes.geometry.d), 0.005, 'Punching v1 uses d1 (not 0.87*d)');
 assert(renderPunchingSVG(punchIn, punchRes).includes('<svg'), 'Punching SVG renders');
 
 // Heavy Punching requiring links + outer perimeters
@@ -270,7 +289,7 @@ const stairIn = {
 const stairRes = checkStairCoP1987(stairIn);
 assert(stairRes.summary.pass, 'Stair ST1 (SLS) passes');
 assert(stairRes.deflection.stairBonus === 1.15, 'Stair ST1 gets +15% flight bonus');
-near(stairRes.deflection.allowSpanDepth, 30 * 1.15, 0.1, 'Simple stair Table 3.3 allow L/h = 30 * 1.15 = 34.5');
+near(stairRes.deflection.allowSpanDepth, 30 * 1.15 * 0.90, 0.1, 'Simple stair C30/T460 Cl. 3.1.9 allow L/h = 30 * 1.15 * 0.90 = 31.05');
 const expWaist = 24.0 * (0.225 / Math.cos(Math.atan2(165, 250)));
 near(stairRes.loading.wWaist_kPa, expWaist, 0.05, 'Stair waist load uses gamma_c = 24.0 kN/m3');
 near(stairRes.loading.nFlight_kPa, stairRes.loading.gkFlight_kPa + 4.0, 0.05, 'Stair flight working load = 1.0*Gk + 1.0*Qk (UNFACTORED!)');

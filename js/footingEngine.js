@@ -216,21 +216,20 @@ export function checkFootingCoP1987(inputs) {
   const V1y_kN_m = Math.max(V1yT, V1yB);
   const remY_gov = govShearSideY === 'Top' ? remYT : remYB;
 
-  const v1x = (V1x_kN_m * 1000) / Math.max(1, 1000 * flexX.z);
-  const v1y = (V1y_kN_m * 1000) / Math.max(1, 1000 * flexY.z);
+  const v1x = (V1x_kN_m * 1000) / Math.max(1, 1000 * dx);
+  const v1y = (V1y_kN_m * 1000) / Math.max(1, 1000 * dy);
   const urOneWay = Math.max(v1x / pv, v1y / pv);
 
   // =========================================================================
-  // 4. WORKING-LOAD TWO-WAY PUNCHING SHEAR (FACE u0 ≤ 4·pv & CLIPPED h/2 u1 ≤ pv)
+  // 4. WORKING-LOAD TWO-WAY PUNCHING SHEAR (Cl. 3.7.6: FACE u0 ≤ 3.5·pv & h/2 u1 ≤ 0.8·pv using d1)
   // =========================================================================
-  const laAvg = 0.87 * dAvg;
   const flushRight = aX_right < 0.005;
   const flushLeft  = aX_left  < 0.005;
   const flushTop   = aY_top   < 0.005;
   const flushBot   = aY_bot   < 0.005;
   const u0 = (flushRight ? 0 : cy) + (flushLeft ? 0 : cy) + (flushTop ? 0 : cx) + (flushBot ? 0 : cx);
   const u0Safe = Math.max(cx + cy, u0);
-  const v0 = (Nsls_kN * 1000) / Math.max(1, u0Safe * laAvg);
+  const v0 = (Nsls_kN * 1000) / Math.max(1, u0Safe * dAvg);
   const urFace = v0 / pvMax;
 
   // HK CoP 1987 Cl. 3.5 & Cl. 3.7.6: Critical punching perimeter at h/2 from column face
@@ -261,9 +260,10 @@ export function checkFootingCoP1987(inputs) {
   const qnet_clipAvg = Math.max(0, qnet_avg + (2 * dqnet_X / Lx_m) * xBarClip_m + (2 * dqnet_Y / Ly_m) * yBarClip_m);
   const Vup_inside_kN = qnet_clipAvg * A_inside_m2;
   const Vpunch_kN = outsideFtg ? 0 : Math.max(0, Nsls_kN - Vup_inside_kN);
-  const v1 = outsideFtg ? 0 : (Vpunch_kN * 1000) / Math.max(1, u1 * laAvg);
+  const v1 = outsideFtg ? 0 : (Vpunch_kN * 1000) / Math.max(1, u1 * dAvg);
+  const pvPunch = +(0.8 * pv).toFixed(3);
 
-  const urPunchCrit = outsideFtg ? 0 : v1 / pv;
+  const urPunchCrit = outsideFtg ? 0 : v1 / pvPunch;
   const urPunch = Math.max(urFace, urPunchCrit);
 
   // =========================================================================
@@ -307,23 +307,23 @@ export function checkFootingCoP1987(inputs) {
     ],
     oneWayShear: [
       {
-        label: `Working-Load One-Way Shear at 1.0d (${govShearSideX} / ${govShearSideY}, Table 3.1 pv = ${pv} MPa)`,
-        formula: 'v_1x = V_1x / (1000·la_x) ≤ p_v ;  v_1y = V_1y / (1000·la_y) ≤ p_v',
+        label: `Working-Load One-Way Shear at 1.0d (${govShearSideX} / ${govShearSideY}, Cl. 3.2.7 & Table 3.1 pv = ${pv} MPa)`,
+        formula: 'v_1x = V_1x / (1000·d_x) ≤ p_v ;  v_1y = V_1y / (1000·d_y) ≤ p_v',
         sub: `v_1x = ${fmt(v1x, 3)} MPa (V_1x=${fmt(V1x_kN_m, 1)}), v_1y = ${fmt(v1y, 3)} MPa (V_1y=${fmt(V1y_kN_m, 1)}) ≤ p_v = ${pv} MPa (UR = ${fmt(urOneWay, 3)})`
       }
     ],
     punching: [
       {
-        label: 'Column Face Working Shear Check (v0 ≤ 4·pv, Table 3.1)',
-        formula: 'v_0 = N_SLS / (u_0 · 0.87·d_avg) ≤ 4 · p_v',
-        sub: `u_0 = ${Math.round(u0Safe)} mm, la_avg = ${fmt(laAvg, 1)} mm → v_0 = ${fmt(v0, 3)} MPa ≤ ${pvMax} MPa`
+        label: 'Column Face Working Shear Check (v0 ≤ 3.5·pv, Cl. 3.7.6 & Table 3.1)',
+        formula: 'v_0 = N_SLS / (u_0 · d_avg) ≤ 3.5 · p_v',
+        sub: `u_0 = ${Math.round(u0Safe)} mm, d_avg = ${fmt(dAvg, 1)} mm → v_0 = ${fmt(v0, 3)} MPa ≤ ${pvMax} MPa`
       },
       {
-        label: 'HK CoP 1987 Cl. 3.5 & 3.7.6 Clipped h/2 Punching Perimeter (v1 ≤ pv)',
-        formula: 'V_punch = N_SLS − q_net,clip · A_h/2 ;  v_1 = V_punch / (u_1 · la_avg) ≤ p_v',
+        label: `HK CoP 1987 Cl. 3.5 & 3.7.6 Clipped h/2 Punching Perimeter (v1 ≤ 0.8·pv = ${pvPunch} MPa)`,
+        formula: 'V_punch = N_SLS − q_net,clip · A_h/2 ;  v_1 = V_punch / (u_1 · d_avg) ≤ 0.8 · p_v',
         sub: outsideFtg
           ? 'h/2 perimeter outside footing edges → does not govern'
-          : `Box ${Math.round(clipW_mm)}×${Math.round(clipH_mm)} mm (u_1 = ${Math.round(u1)} mm, V_p = ${fmt(Vpunch_kN, 1)} kN) → v_1 = ${fmt(v1, 3)} MPa ≤ p_v = ${pv} MPa (UR = ${fmt(urPunchCrit, 3)})`
+          : `Box ${Math.round(clipW_mm)}×${Math.round(clipH_mm)} mm (u_1 = ${Math.round(u1)} mm, V_p = ${fmt(Vpunch_kN, 1)} kN) → v_1 = ${fmt(v1, 3)} MPa ≤ 0.8·p_v = ${pvPunch} MPa (UR = ${fmt(urPunchCrit, 3)})`
       }
     ],
     detailing: [
@@ -355,7 +355,7 @@ export function checkFootingCoP1987(inputs) {
       ey_mm: Math.round(ey_mm),
       maxEx: Math.round(maxEx),
       maxEy: Math.round(maxEy),
-      dx: +dx.toFixed(1), dy: +dy.toFixed(1), dAvg: +dAvg.toFixed(1), laAvg: +laAvg.toFixed(1),
+      dx: +dx.toFixed(1), dy: +dy.toFixed(1), dAvg: +dAvg.toFixed(1), laAvg: +(0.87 * dAvg).toFixed(1),
       aX_left: +aX_left.toFixed(2), aX_right: +aX_right.toFixed(2),
       aY_bot: +aY_bot.toFixed(2), aY_top: +aY_top.toFixed(2),
       Wself_kN: +Wself_kN.toFixed(1)
@@ -408,7 +408,7 @@ export function checkFootingCoP1987(inputs) {
       A_inside_m2: +A_inside_m2.toFixed(2),
       Vpunch_kN: +Vpunch_kN.toFixed(1),
       v1: +v1.toFixed(3),
-      vcPunch: pv, pv,
+      vcPunch: pvPunch, pvPunch, pv,
       outsideFtg,
       ur: +urPunch.toFixed(3),
       pass: urPunch <= 1.0

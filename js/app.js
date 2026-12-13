@@ -87,7 +87,7 @@ const PRESETS = {
   punching: [
     {
       labelEn: 'Interior Flat Slab Column (SLS)', labelZh: '無梁樓板中柱沖切 (SLS)',
-      data: { ref: 'PS1 — Interior Column Head', fcu: 35, fyv: 460, windCase: false, cover: 25, h: 275, colLocation: 'interior', colShape: 'rect', cx: 500, cy: 500, V_kN: 480, Mt_kNm: 0, diaX: 16, spacingX: 150, diaY: 16, spacingY: 150, linkDia: 10, linksPerPerim: 16 }
+      data: { ref: 'PS1 — Interior Column Head', fcu: 35, fyv: 460, windCase: false, cover: 25, h: 275, colLocation: 'interior', colShape: 'rect', cx: 500, cy: 500, V_kN: 420, Mt_kNm: 0, diaX: 16, spacingX: 150, diaY: 16, spacingY: 150, linkDia: 10, linksPerPerim: 16 }
     },
     {
       labelEn: 'Heavy Interior (Links Req.)', labelZh: '重載中柱 (需抗沖切箍筋)',
@@ -230,13 +230,17 @@ function init() {
   $('btnPrint').addEventListener('click', () => {
     const mod = state.activeModule;
     const d = state[mod];
-    const modNames = { beam: 'RC Beam (SLS)', slab: 'RC Slab (SLS)', column: 'RC Column (SLS)', wall: 'RC Wall (SLS)', punching: 'Punching Shear (SLS)', footing: 'Pad Footing (SLS)', stair: 'Staircase (SLS)' };
+    const isZh = state.lang === 'zh';
+    const modNames = isZh
+      ? { beam: '鋼筋混凝土梁 (SLS)', slab: '鋼筋混凝土樓板 (SLS)', column: '鋼筋混凝土柱 (SLS)', wall: '剪力牆 (SLS)', punching: '沖切剪力 (SLS)', footing: '獨立基礎 (SLS)', stair: '樓梯 (SLS)' }
+      : { beam: 'RC Beam (SLS)', slab: 'RC Slab (SLS)', column: 'RC Column (SLS)', wall: 'RC Wall (SLS)', punching: 'Punching Shear (SLS)', footing: 'Pad Footing (SLS)', stair: 'Staircase (SLS)' };
     exportActiveCalcToPdf({
+      lang: state.lang,
       filePrefix: 'CoP_Concrete_1987_SLS',
       codeShort: 'CoP Concrete 1987 (SLS)',
-      codeTitle: 'REINFORCED CONCRETE DESIGN CALCULATION SHEET (CoP 1987 SLS)',
-      codeSubtitle: 'HKBD Code of Practice for the Structural Use of Concrete 1987 (Working Stress / Load-Factor SLS)',
-      footerText: 'HKBD CoP Concrete 1987 (SLS) - Calculation Sheet',
+      codeTitle: isZh ? '鋼筋混凝土構件設計計算書 (香港守則 1987 SLS)' : 'REINFORCED CONCRETE DESIGN CALCULATION SHEET (CoP 1987 SLS)',
+      codeSubtitle: isZh ? '香港屋宇署 1987 年混凝土結構作業守則 (容許應力法 / 荷載係數法 SLS)' : 'Hong Kong Buildings Department - Code of Practice for the Structural Use of Concrete 1987 (SLS)',
+      footerText: isZh ? '香港屋宇署 CoP Concrete 1987 (SLS) 設計計算書' : 'HKBD CoP Concrete 1987 (SLS) - Calculation Sheet',
       accentHex: '#B45309',
       moduleKey: mod,
       moduleLabel: modNames[mod] || mod,
@@ -871,11 +875,11 @@ function renderBeamResults(d, res) {
     </div>
 
     <div class="check-card full-span ${sh.pass ? '' : 'fail-card'}">
-      <div class="check-top"><div class="check-title-wrap"><h3>2. Working Shear &amp; Links (Whole-Shear Rule)</h3><div class="check-clause">HK CoP 1987 Cl. 3.2.4 &amp; Table 3.1 (pv = ${sh.pv} MPa, 4·pv = ${sh.vMax} MPa)</div></div>${badgeHtml(sh.pass)}</div>
+      <div class="check-top"><div class="check-title-wrap"><h3>2. Working Shear &amp; Links (Cl. 3.2.7)</h3><div class="check-clause">HK CoP 1987 Cl. 3.2.7 &amp; Table 3.1 (0.5·pv = ${sh.halfPv}, pv = ${sh.pv}, 3.5·pv = ${sh.vMax} MPa)</div></div>${badgeHtml(sh.pass)}</div>
       ${urBarHtml(sh.ur)}
       <table class="calc-table">
-        <tr><td>Working Shear Stress v = Q / (bw·la)</td><td>${sh.v} N/mm² (pv = ${sh.pv}, 4·pv = ${sh.vMax})</td></tr>
-        <tr><td>Links Asv/sv Required / Provided</td><td>${sh.AsvSvReq} / <strong>${sh.AsvSvProv} mm²/mm</strong> (sv = ${sh.linkSpacing}/${sh.maxLinkSpacing} mm)</td></tr>
+        <tr><td>Working Shear Stress v = V / (bw·d₁)</td><td>${sh.v} N/mm² (pv = ${sh.pv}, 3.5·pv = ${sh.vMax})</td></tr>
+        <tr><td>Links Asv/sv Required / Provided (Nom. ${(sh.nomLinkRatio * 100).toFixed(2)}%)</td><td>${sh.AsvSvReq} / <strong>${sh.AsvSvProv} mm²/mm</strong> (sv = ${sh.linkSpacing}/${sh.maxLinkSpacing} mm)</td></tr>
       </table>
       ${formulaBlockHtml(fs.shear)}
       <div class="calc-note">${sh.regime}</div>
@@ -895,10 +899,10 @@ function renderBeamResults(d, res) {
     </div>
 
     <div class="check-card full-span ${df.pass ? '' : 'fail-card'}">
-      <div class="check-top"><div class="check-title-wrap"><h3>4. Deflection Control (Span / Overall Depth L/h)</h3><div class="check-clause">HK CoP 1987 Table 3.3 (20 Simple / 25 Continuous / 10 Cantilever)</div></div>${badgeHtml(df.pass)}</div>
+      <div class="check-top"><div class="check-title-wrap"><h3>4. Deflection Control (Span / Overall Depth L/h)</h3><div class="check-clause">HK CoP 1987 Cl. 3.1.9 &amp; Table 3.3 (Basic ${df.basicSpanDepth} × ${df.cl319Factor.toFixed(2)} = ${df.allowSpanDepth})</div></div>${badgeHtml(df.pass)}</div>
       ${urBarHtml(df.ur)}
       <table class="calc-table">
-        <tr><td>Actual L / h vs Table 3.3 Limit</td><td><strong>${df.actualSpanDepth}</strong> vs <strong>${df.allowSpanDepth}</strong></td></tr>
+        <tr><td>Actual L / h vs Cl. 3.1.9 Adjusted Limit</td><td><strong>${df.actualSpanDepth}</strong> vs <strong>${df.allowSpanDepth}</strong></td></tr>
       </table>
       ${formulaBlockHtml(fs.deflection)}
     </div>
@@ -1047,10 +1051,10 @@ function renderColumnResults(d, res) {
     </div>
 
     <div class="check-card full-span ${sh.pass ? '' : 'fail-card'}">
-      <div class="check-top"><div class="check-title-wrap"><h3>3. Column Working Shear Check</h3><div class="check-clause">HK CoP 1987 Table 3.1 (pv = ${sh.pv}, 4·pv = ${sh.vMax} MPa)</div></div>${badgeHtml(sh.pass)}</div>
+      <div class="check-top"><div class="check-title-wrap"><h3>3. Column Working Shear Check</h3><div class="check-clause">HK CoP 1987 Table 3.1 (pv = ${sh.pv}, 3.5·pv = ${sh.vMax} MPa)</div></div>${badgeHtml(sh.pass)}</div>
       ${urBarHtml(sh.ur)}
       <table class="calc-table">
-        <tr><td>Working Shear Stress v vs pv / 4·pv</td><td>${sh.v} vs ${sh.pv} / ${sh.vMax} N/mm²</td></tr>
+        <tr><td>Working Shear Stress v vs pv / 3.5·pv</td><td>${sh.v} vs ${sh.pv} / ${sh.vMax} N/mm²</td></tr>
         <tr><td>Links Asv/sv Required / Provided</td><td>${sh.AsvSvReq} / ${sh.AsvSvProv} mm²/mm</td></tr>
       </table>
       ${formulaBlockHtml(fs.shear)}
@@ -1117,10 +1121,10 @@ function renderWallResults(d, res) {
     </div>
 
     <div class="check-card full-span ${sh.pass ? '' : 'fail-card'}">
-      <div class="check-top"><div class="check-title-wrap"><h3>3. In-Plane Working Horizontal Shear</h3><div class="check-clause">HK CoP 1987 Table 3.1 (pv = ${sh.pv}, 4·pv = ${sh.vMax} MPa)</div></div>${badgeHtml(sh.pass)}</div>
+      <div class="check-top"><div class="check-title-wrap"><h3>3. In-Plane Working Horizontal Shear</h3><div class="check-clause">HK CoP 1987 Table 3.1 (pv = ${sh.pv}, 3.5·pv = ${sh.vMax} MPa)</div></div>${badgeHtml(sh.pass)}</div>
       ${urBarHtml(sh.ur)}
       <table class="calc-table">
-        <tr><td>Working Shear Stress v vs pv / 4·pv</td><td>${sh.v} vs ${sh.pv} / ${sh.vMax} N/mm²</td></tr>
+        <tr><td>Working Shear Stress v vs pv / 3.5·pv</td><td>${sh.v} vs ${sh.pv} / ${sh.vMax} N/mm²</td></tr>
         <tr><td>Horizontal Steel Ash/sh Req / Prov</td><td>${sh.AshSvReq} / <strong>${sh.AshSvProv} mm²/mm</strong></td></tr>
       </table>
       ${formulaBlockHtml(fs.shear)}
@@ -1179,20 +1183,20 @@ function renderPunchingResults(d, res) {
 
   $('checksGrid').innerHTML = `
     <div class="check-card full-span ${fa.pass ? '' : 'fail-card'}">
-      <div class="check-top"><div class="check-title-wrap"><h3>1. Column Face Working Shear (v0 ≤ 4·pv)</h3><div class="check-clause">HK CoP 1987 Table 3.1 (4·pv = ${fa.vMax} MPa)</div></div>${badgeHtml(fa.pass)}</div>
+      <div class="check-top"><div class="check-title-wrap"><h3>1. Column Face Working Shear (v0 ≤ 3.5·pv)</h3><div class="check-clause">HK CoP 1987 Cl. 3.7.6 &amp; Table 3.1 (3.5·pv = ${fa.vMax} MPa)</div></div>${badgeHtml(fa.pass)}</div>
       ${urBarHtml(fa.ur)}
       <table class="calc-table">
         <tr><td>Effective Working Load Veff = β · V</td><td>${f.beta} × ${f.V_kN} = <strong>${f.Veff_kN} kN</strong></td></tr>
-        <tr><td>Face Perimeter u0 &amp; Stress v0 vs 4·pv</td><td>u0 = ${g.u0} mm → ${fa.v0} vs <strong>${fa.vMax} N/mm²</strong></td></tr>
+        <tr><td>Face Perimeter u0 &amp; Stress v0 = Veff/(u0·d₁) vs 3.5·pv</td><td>u0 = ${g.u0} mm → ${fa.v0} vs <strong>${fa.vMax} N/mm²</strong></td></tr>
       </table>
       ${formulaBlockHtml(fs.face)}
     </div>
 
     <div class="check-card full-span ${p1.pass ? '' : 'fail-card'}">
-      <div class="check-top"><div class="check-title-wrap"><h3>2. Critical Perimeter u1 (at h/2) &amp; Punching Links</h3><div class="check-clause">HK CoP 1987 Cl. 3.7.6 &amp; Table 3.1 (pv = ${p1.pv} MPa)</div></div>${badgeHtml(p1.pass)}</div>
+      <div class="check-top"><div class="check-title-wrap"><h3>2. Critical Perimeter u1 (at h/2) &amp; Punching Links</h3><div class="check-clause">HK CoP 1987 Cl. 3.7.6 (Unreinf. 0.8·pv = ${p1.pvUnreinf}, Max 3.5·pv = ${p1.vMax} MPa)</div></div>${badgeHtml(p1.pass)}</div>
       ${urBarHtml(p1.ur)}
       <table class="calc-table">
-        <tr><td>Critical Stress v1 vs pv / 2·pv</td><td>${p1.v1} vs ${p1.pv} / ${p1.twoVc} N/mm²</td></tr>
+        <tr><td>Critical Stress v1 = Veff/(u1·d₁) vs 0.8·pv / 3.5·pv</td><td>${p1.v1} vs ${p1.pvUnreinf} / ${p1.vMax} N/mm²</td></tr>
         <tr><td>Links ΣAsv Required / Provided (${d.linksPerPerim}-${preL}${d.linkDia})</td><td>${p1.AsvReq1} / <strong>${p1.AsvProvPerPerim} mm²/ring</strong></td></tr>
       </table>
       ${formulaBlockHtml(fs.perimeter1)}
@@ -1200,7 +1204,7 @@ function renderPunchingResults(d, res) {
     </div>
 
     <div class="check-card full-span">
-      <div class="check-top"><div class="check-title-wrap"><h3>3. Successive Outer Control Perimeters (0.5h Steps)</h3><div class="check-clause">Cl. 3.7.6 — Outer rings until v ≤ pv</div></div><span class="badge badge-info">${p1.totalReinforcedPerimeters} Rings</span></div>
+      <div class="check-top"><div class="check-title-wrap"><h3>3. Successive Outer Control Perimeters (0.5h Steps)</h3><div class="check-clause">Cl. 3.7.6 — Outer rings until v ≤ 0.8·pv</div></div><span class="badge badge-info">${p1.totalReinforcedPerimeters} Rings</span></div>
       <table class="calc-table">${outerRows}</table>
     </div>
   `;
@@ -1278,10 +1282,10 @@ function renderFootingResults(d, res) {
     </div>
 
     <div class="check-card full-span ${pn.pass ? '' : 'fail-card'}">
-      <div class="check-top"><div class="check-title-wrap"><h3>4. Working Two-Way Punching Shear (Face u0 &amp; Clipped h/2 u1)</h3><div class="check-clause">HK CoP 1987 Cl. 3.5 &amp; Cl. 3.7.6 (v0 ≤ 4·pv, v1 ≤ pv)</div></div>${badgeHtml(pn.pass)}</div>
+      <div class="check-top"><div class="check-title-wrap"><h3>4. Working Two-Way Punching Shear (Face u0 &amp; Clipped h/2 u1)</h3><div class="check-clause">HK CoP 1987 Cl. 3.5 &amp; Cl. 3.7.6 (v0 ≤ 3.5·pv, v1 ≤ 0.8·pv)</div></div>${badgeHtml(pn.pass)}</div>
       ${urBarHtml(pn.ur)}
       <table class="calc-table">
-        <tr><td>Column Face (u0 = ${pn.u0} mm): v0 vs 4·pv</td><td>${pn.v0} vs <strong>${pn.vMax} N/mm²</strong></td></tr>
+        <tr><td>Column Face (u0 = ${pn.u0} mm): v0 vs 3.5·pv</td><td>${pn.v0} vs <strong>${pn.vMax} N/mm²</strong></td></tr>
         <tr><td>Clipped h/2 Perimeter (u1 = ${pn.u1} mm): v1 vs pv</td><td>${pn.v1} vs <strong>${pn.pv} N/mm²</strong> (V_p = ${pn.Vpunch_kN} kN)</td></tr>
       </table>
       ${formulaBlockHtml(fs.punching)}

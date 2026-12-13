@@ -7,6 +7,7 @@ import {
   areaPerMeter,
   getConcretePermissibleStresses,
   getSteelPermissibleStresses,
+  getCl319SpanDepthFactor,
   getEffectiveBondStress,
   TABLE_3_3_SPAN_OVERALL_DEPTH,
   getMinSteelPct,
@@ -143,14 +144,15 @@ export function checkStairCoP1987(inputs) {
   const urDist     = AsMin / Math.max(1, AsProvDist);
   const urFlex     = Math.max(urFlexMain, urFlexTop, urDist);
 
-  // 5. WAIST WORKING SHEAR (Table 3.1 pv)
-  const v = (Vmax_kN_m * 1000) / Math.max(1, 1000 * botFlex.z);
+  // 5. WAIST WORKING SHEAR (Cl. 3.2.7: v = V/(1000*d1) <= pv)
+  const v = (Vmax_kN_m * 1000) / Math.max(1, 1000 * d);
   const urShear = Math.max(v / pv, v / pvMax);
 
-  // 6. DEFLECTION — TABLE 3.3 SPAN / OVERALL DEPTH (Leff / hw) + 15% FLIGHT BONUS
+  // 6. DEFLECTION — CL. 3.1.9 & TABLE 3.3 SPAN / OVERALL DEPTH (Leff / hw) + 15% FLIGHT BONUS
   const basicRatio = TABLE_3_3_SPAN_OVERALL_DEPTH.stair[support] || 30;
+  const cl319Factor = getCl319SpanDepthFactor(pst, pcb);
   const stairBonus = flightPct >= 60 ? 1.15 : 1.00;
-  const allowSpanOverH = +(basicRatio * stairBonus).toFixed(1);
+  const allowSpanOverH = +(basicRatio * cl319Factor * stairBonus).toFixed(2);
   const actualSpanOverH = (Leff_m * 1000) / hw;
   const urDeflection = actualSpanOverH / allowSpanOverH;
 

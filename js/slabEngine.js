@@ -8,6 +8,7 @@ import {
   barPrefix,
   getConcretePermissibleStresses,
   getSteelPermissibleStresses,
+  getCl319SpanDepthFactor,
   TABLE_3_3_SPAN_OVERALL_DEPTH,
   getMinSteelPct,
   suggestSpacingBars
@@ -155,14 +156,16 @@ export function checkSlabCoP1987(inputs) {
   const urFlexX = flexX.tooThin ? Math.max(1.05, flexX.K / 0.25) : flexX.AsDesign / Math.max(1, AsProvX);
   const urFlexY = flexY.tooThin ? Math.max(1.05, flexY.K / 0.25) : flexY.AsDesign / Math.max(1, AsProvY);
 
-  // Working Shear Check (no shear links): v = Vx / (1000 * la_x) <= pv (Table 3.1)
-  const v = (Vx_kN_m * 1000) / Math.max(1, 1000 * flexX.z);
+  // Working Shear Check (Cl. 3.2.7): v = Vx / (1000 * dx) <= pv (Table 3.1)
+  const v = (Vx_kN_m * 1000) / Math.max(1, 1000 * dx);
   const urShear = Math.max(v / pv, v / pvMax);
 
-  // Deflection Control — Table 3.3 Span / Overall Depth (lx / h)
-  const allowSpanOverH = isTwoWay
+  // Deflection Control — Cl. 3.1.9 & Table 3.3 Span / Overall Depth (lx / h)
+  const basicSpanOverH = isTwoWay
     ? (supportForDefl === 'continuous' ? TABLE_3_3_SPAN_OVERALL_DEPTH.slabTwoWay.continuous : TABLE_3_3_SPAN_OVERALL_DEPTH.slabTwoWay.simple)
     : (TABLE_3_3_SPAN_OVERALL_DEPTH.slabOneWay[supportForDefl] || 35);
+  const cl319Factor = getCl319SpanDepthFactor(pst, pcb);
+  const allowSpanOverH = +(basicSpanOverH * cl319Factor).toFixed(2);
   const actualSpanOverH = (lx_m * 1000) / h;
   const urDeflection = actualSpanOverH / allowSpanOverH;
 

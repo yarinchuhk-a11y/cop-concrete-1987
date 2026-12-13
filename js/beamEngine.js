@@ -2,9 +2,9 @@
 // RC Beam Design Engine — Rectangular & Flanged T/L-Beams under Unfactored Working Loads (SLS)
 // Covers:
 //  1. Flexure — Load-Factor Method (Cl. 3.1.3: Mr,c = 0.25·pcb·b·d², la, Ast, Asc) + Elastic m=15 Ref
-//  2. Shear — Working Stress (Cl. 3.2.4: v = Q/(bw·la) ≤ pv, whole shear by links if v > pv, max 4·pv)
+//  2. Shear — Working Stress (Cl. 3.2.7: v = V/(bw·d1) ≤ 3.5·pv; Cl. 3.2.7(1)(c) half-shear for 0.5·pv < v ≤ pv; whole shear if v > pv)
 //  3. Torsion & Combined Shear-Torsion (Cl. 3.28 & Table 3.1: vt vs pt, v + vt ≤ 3.5·pv, links & long steel)
-//  4. Deflection Control — Table 3.3 Span / Overall Depth (L/h ≤ 20 simple / 25 cont / 10 cant)
+//  4. Deflection Control — Cl. 3.1.9 & Table 3.3 Span / Overall Depth (0.90 / 0.85 stress reductions)
 //  5. Bar Spacing & Bond Anchorage Length (Table 3.1 pba, +40% deformed bars)
 
 import {
@@ -14,6 +14,8 @@ import {
   MODULAR_RATIO,
   getConcretePermissibleStresses,
   getSteelPermissibleStresses,
+  getNominalLinkRatio,
+  getCl319SpanDepthFactor,
   getEffectiveBondStress,
   TABLE_3_3_SPAN_OVERALL_DEPTH,
   getMinSteelPct,
@@ -129,27 +131,34 @@ export function checkBeamCoP1987(inputs) {
   const urFlex = Math.max(urFlexTension, urFlexComp, urMaxSteel);
 
   // =========================================================================
-  // 2. SHEAR DESIGN — WORKING STRESS (Cl. 3.2.4 & Table 3.1)
-  //    v = Q / (bw * la) <= pv (concrete alone) ; max v <= 4 * pv
-  //    If v > pv: whole shear carried by links -> Asv/sv = Q / (psv * la)
+  // 2. SHEAR DESIGN — WORKING STRESS (HK CoP 1987 Cl. 3.2.7 & Table 3.1)
+  //    v = V / (bw * d1) <= 3.5 * pv
+  //    v <= 0.5*pv: nominal links (0.20% Grade 250 / 0.12% Grade 460)
+  //    0.5*pv < v <= pv (Cl. 3.2.7(1)(c)): links for half shear = 0.5*V/(psv*d1)
+  //    pv < v <= 3.5*pv (Cl. 3.2.7(1)(a)/(b)): links for whole shear = V/(psv*d1)
   // =========================================================================
-  const v = V_N / Math.max(1, bw * la);
+  const v = V_N / Math.max(1, bw * d);
+  const halfPv = +(0.5 * pv).toFixed(3);
   const AsvSvProv = (linkLegs * barArea(linkDia)) / Math.max(1, linkSpacing);
-  const AsvSvMin = 0.0015 * bw; // Nominal stirrups (0.15% bw)
+  const nomLinkRatio = getNominalLinkRatio(fyv);
+  const AsvSvMin = nomLinkRatio * bw;
   let AsvSvReq = AsvSvMin;
   let shearRegime = '';
   if (v > pvMax) {
-    AsvSvReq = Math.max(AsvSvMin, V_N / (psv * la));
-    shearRegime = `FAIL: Working shear v (${v.toFixed(2)}) > 4·pv (${pvMax} MPa) — Increase section size or grade`;
-  } else if (v <= pv) {
+    AsvSvReq = Math.max(AsvSvMin, V_N / Math.max(1, psv * d));
+    shearRegime = `FAIL: Working shear v (${v.toFixed(3)}) > 3.5·pv (${pvMax} MPa, Cl. 3.2.7) — Increase section size or grade`;
+  } else if (v <= halfPv) {
     AsvSvReq = AsvSvMin;
-    shearRegime = `v ≤ pv (${pv} MPa): Concrete alone resists shear; nominal links provided`;
+    shearRegime = `v ≤ 0.5·pv (${halfPv} MPa): Nominal links provided (${(nomLinkRatio * 100).toFixed(2)}% bw, Cl. 3.2.7)`;
+  } else if (v <= pv) {
+    AsvSvReq = Math.max(AsvSvMin, (0.5 * V_N) / Math.max(1, psv * d));
+    shearRegime = `0.5·pv < v ≤ pv (Cl. 3.2.7(1)(c)): Links carry 0.5·V → Asv/sv = 0.5·V/(psv·d1) = ${AsvSvReq.toFixed(3)} mm²/mm`;
   } else {
-    AsvSvReq = Math.max(AsvSvMin, V_N / (psv * la));
-    shearRegime = `pv < v ≤ 4·pv: Whole shear Q carried by links — Asv/sv = Q/(psv·la) = ${AsvSvReq.toFixed(3)} mm²/mm`;
+    AsvSvReq = Math.max(AsvSvMin, V_N / Math.max(1, psv * d));
+    shearRegime = `pv < v ≤ 3.5·pv (Cl. 3.2.7): Whole shear V carried by links → Asv/sv = V/(psv·d1) = ${AsvSvReq.toFixed(3)} mm²/mm`;
   }
 
-  const maxLinkSpacing = Math.round(Math.min(la, 300));
+  const maxLinkSpacing = Math.round(Math.min(0.75 * d, 300));
   const linkSpacingPass = linkSpacing <= maxLinkSpacing;
   const urShearStress = v / pvMax;
   const urShearLinks = AsvSvProv > 0 ? AsvSvReq / AsvSvProv : 9.99;
@@ -202,10 +211,13 @@ export function checkBeamCoP1987(inputs) {
   }
 
   // =========================================================================
-  // 4. DEFLECTION CONTROL — TABLE 3.3 BASIC SPAN / OVERALL DEPTH (L / h)
-  //    Beams: Simple = 20, Continuous = 25, Cantilever = 10
+  // 4. DEFLECTION CONTROL — CL. 3.1.9 & TABLE 3.3 SPAN / OVERALL DEPTH (L / h)
+  //    Basic: Simple = 20, Continuous = 25, Cantilever = 10
+  //    Cl. 3.1.9 Reduction: ×0.90 if pst > 140 OR pcb > 10; ×0.85 if BOTH exceed
   // =========================================================================
-  const allowSpanOverH = TABLE_3_3_SPAN_OVERALL_DEPTH.beam[support] || 25;
+  const basicSpanOverH = TABLE_3_3_SPAN_OVERALL_DEPTH.beam[support] || 25;
+  const cl319Factor = getCl319SpanDepthFactor(pst, pcb);
+  const allowSpanOverH = +(basicSpanOverH * cl319Factor).toFixed(2);
   const actualSpanOverH = (span_m * 1000) / h;
   const urDeflection = actualSpanOverH / allowSpanOverH;
 
@@ -252,13 +264,17 @@ export function checkBeamCoP1987(inputs) {
     ],
     shear: [
       {
-        label: 'Working Shear Stress v & Ceiling 4·pv (Cl. 3.2.4 & Table 3.1)',
-        formula: 'v = Q / (b_w · l_a) ≤ 4 · p_v',
-        sub: `v = (${Math.abs(V_kN)}×10³) / (${bw}×${la.toFixed(1)}) = ${v.toFixed(3)} MPa (pv = ${pv} MPa, 4·pv = ${pvMax} MPa)`
+        label: 'Working Shear Stress v & Ceiling 3.5·pv (Cl. 3.2.7 & Table 3.1)',
+        formula: 'v = V / (b_w · d₁) ≤ 3.5 · p_v',
+        sub: `v = (${Math.abs(V_kN)}×10³) / (${bw}×${d.toFixed(1)}) = ${v.toFixed(3)} MPa (0.5·pv = ${halfPv}, pv = ${pv}, 3.5·pv = ${pvMax} MPa)`
       },
       {
-        label: 'Shear Reinforcement Asv/sv (CP 114 / HK 1987 Whole-Shear Rule when v > pv)',
-        formula: v > pv ? 'v > pv → Whole shear by links: Asv/sv = Q / (psv · la)' : 'v ≤ pv → Nominal links Asv/sv ≥ 0.0015 · bw',
+        label: 'Shear Reinforcement Asv/sv (Cl. 3.2.7(1)(c) Half-Shear / Whole-Shear Rule)',
+        formula: v > pv
+          ? 'v > pv → Whole shear by links: Asv/sv = V / (psv · d₁)'
+          : (v > halfPv
+            ? '0.5·pv < v ≤ pv (Cl. 3.2.7(1)(c)) → Half shear by links: Asv/sv = 0.5·V / (psv · d₁)'
+            : `v ≤ 0.5·pv → Nominal links Asv/sv ≥ ${(nomLinkRatio * 100).toFixed(2)}% · bw`),
         sub: `Req Asv/sv = ${AsvSvReq.toFixed(3)} mm²/mm vs Prov ${linkLegs}L-${preL}${linkDia}@${linkSpacing} (${AsvSvProv.toFixed(3)} mm²/mm, sv ≤ ${maxLinkSpacing} mm, UR = ${urShear.toFixed(3)})`
       }
     ],
@@ -291,9 +307,9 @@ export function checkBeamCoP1987(inputs) {
     ],
     deflection: [
       {
-        label: 'Span / Overall Depth Ratio Check (HK CoP 1987 Table 3.3)',
-        formula: '(L / h)_actual = L_mm / h ≤ Table 3.3 Limit (20 simple / 25 cont / 10 cant)',
-        sub: `Actual L/h = ${Math.round(span_m * 1000)} / ${h} = ${actualSpanOverH.toFixed(2)} ≤ Allowable ${allowSpanOverH} (UR = ${urDeflection.toFixed(3)})`
+        label: 'Span / Overall Depth Ratio Check (HK CoP 1987 Cl. 3.1.9 & Table 3.3)',
+        formula: `Basic L/h = ${basicSpanOverH} × Cl. 3.1.9 Factor (${cl319Factor.toFixed(2)}: 0.90 if pst>140 or pcb>10; 0.85 if both)`,
+        sub: `Actual L/h = ${Math.round(span_m * 1000)} / ${h} = ${actualSpanOverH.toFixed(2)} ≤ Allowable ${allowSpanOverH} (pst=${pst}, pcb=${pcb} MPa; UR = ${urDeflection.toFixed(3)})`
       }
     ],
     detailing: [
@@ -312,9 +328,9 @@ export function checkBeamCoP1987(inputs) {
 
   const checks = [
     { key: 'Flexure Capacity (Load-Factor SLS)', ur: urFlex },
-    { key: 'Shear Capacity & Links (Cl. 3.2.4)', ur: urShear },
+    { key: 'Shear Capacity & Links (Cl. 3.2.7)', ur: urShear },
     ...(torsionActive ? [{ key: 'Torsion & Shear-Torsion (Cl. 3.28)', ur: urTorsion }] : []),
-    { key: 'Deflection L/h (Table 3.3)', ur: urDeflection },
+    { key: 'Deflection L/h (Cl. 3.1.9 & Tbl 3.3)', ur: urDeflection },
     { key: 'Bar Spacing & Detailing', ur: urDet }
   ];
   let governing = checks[0];
@@ -350,9 +366,11 @@ export function checkBeamCoP1987(inputs) {
     },
     shear: {
       v: +v.toFixed(3),
+      halfPv,
       pv,
       vc: pv,
       vMax: pvMax,
+      nomLinkRatio,
       AsvSvReq: +AsvSvReq.toFixed(3),
       AsvSvProv: +AsvSvProv.toFixed(3),
       linkSpacing,
@@ -385,6 +403,8 @@ export function checkBeamCoP1987(inputs) {
       pass: !torsionActive || (urTorsion <= 1.0 && vComb <= vtu && (y1 >= 550 || vt <= smallSectionLim))
     },
     deflection: {
+      basicSpanDepth: basicSpanOverH,
+      cl319Factor,
       allowSpanDepth: allowSpanOverH,
       actualSpanDepth: +actualSpanOverH.toFixed(2),
       ur: +urDeflection.toFixed(3),
