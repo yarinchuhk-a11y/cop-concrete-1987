@@ -21,6 +21,7 @@ import {
   renderStairSVG
 } from './rcSvg.js';
 import { exportConcrete1987CalcToExcel } from './exportExcel.js';
+import { exportActiveCalcToPdf } from './exportPdf.js';
 
 const PRESETS = {
   beam: [
@@ -226,7 +227,22 @@ function init() {
     exportConcrete1987CalcToExcel(mod, d, res, state.lang);
   });
 
-  $('btnPrint').addEventListener('click', () => window.print());
+  $('btnPrint').addEventListener('click', () => {
+    const mod = state.activeModule;
+    const d = state[mod];
+    const modNames = { beam: 'RC Beam (SLS)', slab: 'RC Slab (SLS)', column: 'RC Column (SLS)', wall: 'RC Wall (SLS)', punching: 'Punching Shear (SLS)', footing: 'Pad Footing (SLS)', stair: 'Staircase (SLS)' };
+    exportActiveCalcToPdf({
+      filePrefix: 'CoP_Concrete_1987_SLS',
+      codeShort: 'CoP Concrete 1987 (SLS)',
+      codeTitle: 'REINFORCED CONCRETE DESIGN CALCULATION SHEET (CoP 1987 SLS)',
+      codeSubtitle: 'HKBD Code of Practice for the Structural Use of Concrete 1987 (Working Stress / Load-Factor SLS)',
+      footerText: 'HKBD CoP Concrete 1987 (SLS) - Calculation Sheet',
+      accentHex: '#B45309',
+      moduleKey: mod,
+      moduleLabel: modNames[mod] || mod,
+      projectRef: d.ref || 'RC87-Member'
+    });
+  });
 
   applyHeaderI18n();
   renderSidebar();
